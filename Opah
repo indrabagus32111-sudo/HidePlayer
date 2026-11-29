@@ -61,7 +61,6 @@ local State = {
     Noclip = false,
     UpdateDelay = 0.5,
     AutoSkip = true,
-    AutoStart = true,
     Fullbright = false
 }
 
@@ -93,6 +92,7 @@ local function saveConfig()
 end
 
 loadConfig()
+State.AutoSkip = true
 
 local originalLighting = {
     Brightness = Lighting.Brightness,
@@ -126,10 +126,120 @@ local function applyFullbrightFrame()
     Lighting.OutdoorAmbient = Color3.fromRGB(200, 200, 200)
 end
 
+local KKG
+
+local CutsceneMonitor = {
+    Armed = false,
+    Seen = false,
+    LastActive = false,
+    FinishedAt = nil,
+}
+
+local CUTSCENE_START_TIMEOUT = 35
+local CUTSCENE_FINISH_TIMEOUT = 180
+local CUTSCENE_END_STABLE_TIME = 0.75
+
+local function getCutsceneSkipButton()
+    local cutsceneGui = PlayerGui:FindFirstChild("CutsceneGui")
+    if not cutsceneGui then
+        return nil, nil
+    end
+    local skipButton = cutsceneGui:FindFirstChild("SkipButton", true)
+    return cutsceneGui, skipButton
+end
+
+local function isCutsceneActive()
+    local cutsceneGui, skipButton = getCutsceneSkipButton()
+    if not cutsceneGui or not skipButton then
+        return false
+    end
+
+    local guiEnabled = true
+    local buttonVisible = false
+    pcall(function()
+        if cutsceneGui:IsA("ScreenGui") then
+            guiEnabled = cutsceneGui.Enabled
+        end
+        if skipButton:IsA("GuiObject") then
+            buttonVisible = skipButton.Visible
+        end
+    end)
+
+    return guiEnabled and buttonVisible
+end
+
+local function updateCutsceneMonitor()
+    if not CutsceneMonitor.Armed then
+        return
+    end
+
+    local active = isCutsceneActive()
+    if active then
+        CutsceneMonitor.Seen = true
+        CutsceneMonitor.LastActive = true
+        CutsceneMonitor.FinishedAt = nil
+    elseif CutsceneMonitor.Seen and CutsceneMonitor.LastActive then
+        CutsceneMonitor.LastActive = false
+        CutsceneMonitor.FinishedAt = os.clock()
+    end
+end
+
+local function resetCutsceneMonitor()
+    CutsceneMonitor.Armed = true
+    CutsceneMonitor.Seen = false
+    CutsceneMonitor.LastActive = false
+    CutsceneMonitor.FinishedAt = nil
+end
+
+local function waitForCutsceneToFinish(jobKey)
+    local startTime = os.clock()
+    local startDeadline = startTime + CUTSCENE_START_TIMEOUT
+
+    while KKG and KKG.farm == jobKey and not CutsceneMonitor.Seen and os.clock() < startDeadline do
+        updateCutsceneMonitor()
+        task.wait(0.05)
+    end
+
+    if not KKG or KKG.farm ~= jobKey then
+        return false
+    end
+
+    if not CutsceneMonitor.Seen then
+        CutsceneMonitor.Armed = false
+        warn("[Suki Hub] Cutscene tidak terdeteksi. Auto Ending dihentikan agar karakter tidak naik sebelum waktunya.")
+        return false
+    end
+
+    local finishDeadline = os.clock() + CUTSCENE_FINISH_TIMEOUT
+    local inactiveSince = nil
+
+    while KKG.farm == jobKey and os.clock() < finishDeadline do
+        updateCutsceneMonitor()
+
+        if not isCutsceneActive() then
+            inactiveSince = inactiveSince or os.clock()
+            if os.clock() - inactiveSince >= CUTSCENE_END_STABLE_TIME then
+                CutsceneMonitor.Armed = false
+                return true
+            end
+        else
+            inactiveSince = nil
+        end
+
+        task.wait(0.05)
+    end
+
+    CutsceneMonitor.Armed = false
+    if KKG.farm == jobKey then
+        warn("[Suki Hub] Menunggu cutscene terlalu lama. Auto Ending dihentikan supaya tidak teleport sebelum cutscene selesai.")
+    end
+    return false
+end
+
 local function triggerSkipCutscene()
     local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
     local cutsceneGui = playerGui and playerGui:FindFirstChild("CutsceneGui")
-    local skipButton = cutsceneGui and cutsceneGui:FindFirstChild("SkipButton")
+    local skipButton = cutsceneGui and cutsceneGui:FindFirstChild("SkipButton", true)
 
     if not skipButton then
         return false
@@ -140,29 +250,24 @@ local function triggerSkipCutscene()
 
     pcall(function()
         visible = skipButton.Visible
-        active = skipButton.Active
+        active = skipButton.Active and skipButton.AutoButtonColor
     end)
 
-    if not visible or not active or type(getconnections) ~= "function" then
-        return false
-    end
-
-    local ok, connections = pcall(getconnections, skipButton.Activated)
-    if not ok or type(connections) ~= "table" then
-        return false
-    end
-
-    local fired = false
-    for _, conn in ipairs(connections) do
-        pcall(function()
-            if conn and type(conn.Fire) == "function" then
-                conn:Fire()
-                fired = true
+    if visible and active and typeof(getconnections) == "function" then
+        local fired = false
+        local ok = pcall(function()
+            for _, conn in ipairs(getconnections(skipButton.Activated)) do
+                pcall(function()
+                    conn:Fire()
+                    fired = true
+                end)
             end
         end)
+        updateCutsceneMonitor()
+        return ok and fired
     end
 
-    return fired
+    return false
 end
 
 local skipTimer = 0
@@ -170,6 +275,7 @@ local SkipInterval = 0.1
 
 RunService.Heartbeat:Connect(function(dt)
     applyFullbrightFrame()
+    updateCutsceneMonitor()
 
     if State.AutoSkip then
         skipTimer += dt
@@ -1193,7 +1299,7 @@ RunService.Stepped:Connect(function()
     end
 end)
 
-local KKG = {
+KKG = {
     farm = nil,
     mode = nil,
     moveId = 0,
@@ -1321,7 +1427,8 @@ local function getHrp()
     return fRoot()
 end
 
-local CLICK_DETECTOR_RADIUS = 1.5
+local CLICK_DETECTOR_RADIUS = 1
+local CLICK_DETECTOR_EPSILON = 0.001
 
 local function isKeyName(name)
     return tostring(name or ""):lower():find("key", 1, true) ~= nil
@@ -1346,18 +1453,17 @@ local function clampClickDetectorDistance(detector)
 end
 
 local function isClickDetectorInRange(detector, part)
-    if not detector or not detector:IsA("ClickDetector") or not detector.Parent then
-        return false
-    end
-    if not part or not part:IsA("BasePart") or not part.Parent then
+    if not detector or not detector.Parent or not part or not part.Parent then
         return false
     end
     local hrp = getHrp()
-    if not hrp or not hrp.Parent then
+    if not hrp then
         return false
     end
+
+    clampClickDetectorDistance(detector)
     local distance = (part.Position - hrp.Position).Magnitude
-    return distance <= CLICK_DETECTOR_RADIUS
+    return distance <= CLICK_DETECTOR_RADIUS + CLICK_DETECTOR_EPSILON
 end
 
 for _, descendant in ipairs(Workspace:GetDescendants()) do
@@ -1428,15 +1534,13 @@ local function fireNearby(radius)
         for _, e in ipairs(r.clicks) do
             local detector = e.inst
             local part = e.part
-            local ok, fired = pcall(function()
-                if not isClickDetectorInRange(detector, part) then
-                    return false
+            if isClickDetectorInRange(detector, part) then
+                local ok = pcall(function()
+                    fireclickdetector(detector)
+                end)
+                if ok then
+                    n = n + 1
                 end
-                fireclickdetector(detector)
-                return true
-            end)
-            if ok and fired then
-                n = n + 1
             end
         end
     end
@@ -1837,17 +1941,27 @@ local function fAutoEndingJob(jobKey)
 
             local submit = findSubmitPasscodeRemote()
             if submit then
-                pcall(function()
-                    submit:InvokeServer(digits)
+                resetCutsceneMonitor()
+                local submitOk, submitResult = pcall(function()
+                    return submit:InvokeServer(digits)
                 end)
-            end
 
-            task.wait(1.5)
-            local cutscenes = Workspace:FindFirstChild("Cutscenes")
-            local markers = cutscenes and cutscenes:FindFirstChild("Markers")
-            local bikePos = fPosOf(markers and markers:FindFirstChild("BikePark"))
-            if bikePos then
-                fMoveTo(bikePos + Vector3.new(0, 3, 0), 2)
+                if submitOk and KKG.farm == jobKey then
+                    local cutsceneFinished = waitForCutsceneToFinish(jobKey)
+                    if cutsceneFinished and KKG.farm == jobKey then
+                        local cutscenes = Workspace:FindFirstChild("Cutscenes")
+                        local markers = cutscenes and cutscenes:FindFirstChild("Markers")
+                        local bikePos = fPosOf(markers and markers:FindFirstChild("BikePark"))
+                        if bikePos then
+                            fMoveTo(bikePos + Vector3.new(0, 3, 0), 2)
+                        end
+                    end
+                else
+                    CutsceneMonitor.Armed = false
+                    warn("[Suki Hub] Passcode tidak berhasil dikirim: " .. tostring(submitResult))
+                end
+            else
+                warn("[Suki Hub] Remote SubmitPasscode tidak ditemukan. Auto Ending tidak bergerak ke BikePark.")
             end
         end
     end
@@ -2129,10 +2243,7 @@ local function fAutoSecretJob(jobKey)
     end
 end
 
-local AutoStartTriggered = false
-
 local function fTriggerRun(mode)
-    AutoStartTriggered = true
     KKG.moveId = KKG.moveId + 1
     KKG.farm = nil
     KKG.mode = nil
@@ -2216,35 +2327,21 @@ AutoToggleRefs.secret = AutoSection:AddToggle({
     end
 })
 
-AutoSection:AddToggle({
-    Title = "Auto Start",
-    Default = State.AutoStart,
-    Callback = function(value)
-        State.AutoStart = value
-        saveConfig()
-        if value and not AutoStartTriggered and not KKG.farm then
-            AutoStartReadySince = nil
-        elseif not value then
-            AutoStartReadySince = nil
-        end
-    end
-})
-
-AutoSection:AddToggle({
-    Title = "Auto Skip Cutscene",
-    Default = State.AutoSkip,
-    Callback = function(value)
-        State.AutoSkip = value
-        saveConfig()
-    end
-})
-
 local SettingsTab = Window:AddTab({
     Name = "Settings",
     Icon = "rbxassetid://10734950309"
 })
 
 local SettingsSection = SettingsTab:AddSection("Settings", true)
+
+SettingsSection:AddToggle({
+    Title = "Auto Skip Cutscene",
+    Default = true,
+    Callback = function(value)
+        State.AutoSkip = value
+        saveConfig()
+    end
+})
 
 SettingsSection:AddToggle({
     Title = "Fullbright",
@@ -2256,56 +2353,6 @@ SettingsSection:AddToggle({
 })
 
 Window:Build()
-
-local AutoStartReadySince = nil
-local AUTO_START_CHECK_INTERVAL = 0.25
-local AUTO_START_STABLE_TIME = 0.8
-
-local function isAutoStartReady()
-    local character = LocalPlayer.Character
-    local root = character and character:FindFirstChild("HumanoidRootPart")
-    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-    local frontDoor = Workspace:FindFirstChild("FrontDoor")
-    local puzzleItems = Workspace:FindFirstChild("PuzzleItems")
-    local introPhase = Workspace:GetAttribute("IntroPhase")
-    local hasKeysOrLocks = (frontDoor and frontDoor:FindFirstChild("PuzzleLocks") ~= nil) or (puzzleItems ~= nil)
-
-    return root ~= nil
-        and root.Parent ~= nil
-        and humanoid ~= nil
-        and humanoid.Health > 0
-        and frontDoor ~= nil
-        and puzzleItems ~= nil
-        and hasKeysOrLocks
-        and (introPhase == "Done" or introPhase == nil)
-end
-
-task.spawn(function()
-    local startWaitDeadline = os.clock() + 45
-    while Running do
-        task.wait(AUTO_START_CHECK_INTERVAL)
-
-        if not State.AutoStart or AutoStartTriggered or KKG.farm then
-            AutoStartReadySince = nil
-        elseif isAutoStartReady() then
-            AutoStartReadySince = AutoStartReadySince or os.clock()
-            if (os.clock() - AutoStartReadySince >= AUTO_START_STABLE_TIME) or (os.clock() >= startWaitDeadline) then
-                AutoStartTriggered = true
-                AutoStartReadySince = nil
-                pcall(function()
-                    if AutoToggleRefs.ending and type(AutoToggleRefs.ending.Set) == "function" then
-                        AutoToggleRefs.ending:Set(true)
-                    elseif AutoToggleRefs.ending and type(AutoToggleRefs.ending.SetValue) == "function" then
-                        AutoToggleRefs.ending:SetValue(true)
-                    end
-                end)
-                fTriggerRun("ending")
-            end
-        else
-            AutoStartReadySince = nil
-        end
-    end
-end)
 
 LocalPlayer.CharacterRemoving:Connect(function()
     clearEsp()
