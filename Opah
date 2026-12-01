@@ -1462,13 +1462,8 @@ local function isClickDetectorInRange(detector, part)
     end
 
     clampClickDetectorDistance(detector)
-    local localPos = part.CFrame:PointToObjectSpace(hrp.Position)
-    local halfSize = part.Size / 2
-    local dx = math.max(0, math.abs(localPos.X) - halfSize.X)
-    local dy = math.max(0, math.abs(localPos.Y) - halfSize.Y)
-    local dz = math.max(0, math.abs(localPos.Z) - halfSize.Z)
-    local surfaceDistance = math.sqrt(dx * dx + dy * dy + dz * dz)
-    return surfaceDistance <= CLICK_DETECTOR_RADIUS + CLICK_DETECTOR_EPSILON
+    local distance = (part.Position - hrp.Position).Magnitude
+    return distance <= CLICK_DETECTOR_RADIUS + CLICK_DETECTOR_EPSILON
 end
 
 for _, descendant in ipairs(Workspace:GetDescendants()) do
@@ -1535,6 +1530,20 @@ local function fireNearby(radius)
             n = n + 1
         end
     end
+    if type(fireclickdetector) == "function" then
+        for _, e in ipairs(r.clicks) do
+            local detector = e.inst
+            local part = e.part
+            if isClickDetectorInRange(detector, part) then
+                local ok = pcall(function()
+                    fireclickdetector(detector)
+                end)
+                if ok then
+                    n = n + 1
+                end
+            end
+        end
+    end
     return n
 end
 
@@ -1582,24 +1591,6 @@ local function trigger(obj, part, radius)
             task.wait(0.05)
             firetouchinterest(hrp, part, 1)
         end)
-    end
-
-    if type(fireclickdetector) == "function" then
-        local targetDetector
-        if part then
-            targetDetector = part:FindFirstChildOfClass("ClickDetector")
-        end
-        if not targetDetector then
-            targetDetector = obj:FindFirstChildWhichIsA("ClickDetector", true)
-        end
-        if targetDetector then
-            local detectorPart = getClickDetectorPart(targetDetector)
-            if detectorPart and isClickDetectorInRange(targetDetector, detectorPart) then
-                pcall(function()
-                    fireclickdetector(targetDetector, CLICK_DETECTOR_RADIUS)
-                end)
-            end
-        end
     end
 
     fireNearby(radius)
