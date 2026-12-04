@@ -1260,6 +1260,32 @@ PlayerSection:AddToggle({
     end
 })
 
+-- Speed Modifier ditambahkan di bawah Infinite Sprint
+local SpeedSettings = {
+    Enabled = true,
+    Multiplier = 1.2,
+}
+
+local originalMultiplier = LocalPlayer:GetAttribute("SpeedMultiplier") or 1
+
+local function applySpeedModifier()
+    if SpeedSettings.Enabled then
+        if LocalPlayer:GetAttribute("SpeedMultiplier") ~= SpeedSettings.Multiplier then
+            LocalPlayer:SetAttribute("SpeedMultiplier", SpeedSettings.Multiplier)
+        end
+    else
+        if LocalPlayer:GetAttribute("SpeedMultiplier") ~= originalMultiplier then
+            LocalPlayer:SetAttribute("SpeedMultiplier", originalMultiplier)
+        end
+    end
+end
+
+RunService.Heartbeat:Connect(function()
+    applySpeedModifier()
+end)
+
+print("Speed Modifier aktif dengan pengali: " .. SpeedSettings.Multiplier .. "x")
+
 PlayerSection:AddToggle({
     Title = "Double Jump",
     Default = State.DoubleJump or false,
