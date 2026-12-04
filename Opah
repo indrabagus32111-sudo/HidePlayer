@@ -57,6 +57,7 @@ local State = {
     EspOpah = false,
     EspPlayer = false,
     InfiniteSprint = false,
+    SpeedModifier = true,
     DoubleJump = false,
     Noclip = false,
     UpdateDelay = 0.5,
@@ -124,6 +125,18 @@ local function applyFullbrightFrame()
     Lighting.GlobalShadows = false
     Lighting.Ambient = Color3.fromRGB(200, 200, 200)
     Lighting.OutdoorAmbient = Color3.fromRGB(200, 200, 200)
+end
+
+local SPEED_MODIFIER_MULTIPLIER = 1.2
+local originalSpeedMultiplier = LocalPlayer:GetAttribute("SpeedMultiplier") or 1
+
+local function applySpeedModifier()
+    local targetMultiplier = State.SpeedModifier and SPEED_MODIFIER_MULTIPLIER or originalSpeedMultiplier
+    pcall(function()
+        if LocalPlayer:GetAttribute("SpeedMultiplier") ~= targetMultiplier then
+            LocalPlayer:SetAttribute("SpeedMultiplier", targetMultiplier)
+        end
+    end)
 end
 
 local KKG
@@ -275,6 +288,7 @@ local SkipInterval = 0.1
 
 RunService.Heartbeat:Connect(function(dt)
     applyFullbrightFrame()
+    applySpeedModifier()
     updateCutsceneMonitor()
 
     if State.AutoSkip then
@@ -1260,31 +1274,15 @@ PlayerSection:AddToggle({
     end
 })
 
--- Speed Modifier ditambahkan di bawah Infinite Sprint
-local SpeedSettings = {
-    Enabled = true,
-    Multiplier = 1.2,
-}
-
-local originalMultiplier = LocalPlayer:GetAttribute("SpeedMultiplier") or 1
-
-local function applySpeedModifier()
-    if SpeedSettings.Enabled then
-        if LocalPlayer:GetAttribute("SpeedMultiplier") ~= SpeedSettings.Multiplier then
-            LocalPlayer:SetAttribute("SpeedMultiplier", SpeedSettings.Multiplier)
-        end
-    else
-        if LocalPlayer:GetAttribute("SpeedMultiplier") ~= originalMultiplier then
-            LocalPlayer:SetAttribute("SpeedMultiplier", originalMultiplier)
-        end
+PlayerSection:AddToggle({
+    Title = "Speed Modifier (1.2x)",
+    Default = State.SpeedModifier,
+    Callback = function(value)
+        State.SpeedModifier = value
+        saveConfig()
+        applySpeedModifier()
     end
-end
-
-RunService.Heartbeat:Connect(function()
-    applySpeedModifier()
-end)
-
-print("Speed Modifier aktif dengan pengali: " .. SpeedSettings.Multiplier .. "x")
+})
 
 PlayerSection:AddToggle({
     Title = "Double Jump",
@@ -1809,7 +1807,7 @@ local function findSubmitPasscodeRemote()
     return nil
 end
 
-local KEY_STOP_DURATION = 0.3
+local KEY_STOP_DURATION = 0.1
 
 local function collectKeyEntry(entry, jobKey)
     if KKG.farm ~= jobKey then
@@ -2375,6 +2373,22 @@ SettingsSection:AddToggle({
     Callback = function(value)
         setFullbright(value)
         saveConfig()
+    end
+})
+
+SettingsSection:AddButton({
+    Title = "Execute Speed Modifier",
+    Callback = function()
+        State.SpeedModifier = true
+        saveConfig()
+        applySpeedModifier()
+        pcall(function()
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Suki Hub",
+                Text = "Speed Modifier 1.2x aktif",
+                Duration = 3
+            })
+        end)
     end
 })
 
