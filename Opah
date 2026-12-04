@@ -57,11 +57,12 @@ local State = {
     EspOpah = false,
     EspPlayer = false,
     InfiniteSprint = false,
-    SpeedModifier = true,
+    SpeedModifier = false,
     DoubleJump = false,
     Noclip = false,
     UpdateDelay = 0.5,
     AutoSkip = true,
+    AutoStart = false,
     Fullbright = false
 }
 
@@ -94,6 +95,21 @@ end
 
 loadConfig()
 State.AutoSkip = true
+State.EspKey = false
+State.EspKeypad = false
+State.EspNote = false
+State.EspPadlock = false
+State.EspFlipFlop = false
+State.EspWardNear = false
+State.EspLamp = false
+State.EspOpah = false
+State.EspPlayer = false
+State.InfiniteSprint = false
+State.SpeedModifier = false
+State.DoubleJump = false
+State.Noclip = false
+State.Fullbright = false
+State.AutoStart = false
 
 local originalLighting = {
     Brightness = Lighting.Brightness,
@@ -2345,6 +2361,75 @@ AutoToggleRefs.secret = AutoSection:AddToggle({
     end
 })
 
+AutoSection:AddToggle({
+    Title = "Auto Start",
+    Default = false,
+    Callback = function(value)
+        State.AutoStart = value
+        saveConfig()
+        if value and not AutoStartTeleported and not KKG.farm then
+            AutoStartReadySince = nil
+        elseif not value then
+            AutoStartReadySince = nil
+        end
+    end
+})
+
+local AutoStartReadySince = nil
+local AUTO_START_CHECK_INTERVAL = 0.25
+local AUTO_START_STABLE_TIME = 0.8
+local AutoStartTeleported = false
+
+local function teleportToDoor()
+    local character = LocalPlayer.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+
+    local frontDoor = Workspace:FindFirstChild("FrontDoor")
+    local keypad = frontDoor and frontDoor:FindFirstChild("Keypad")
+    local plate = keypad and keypad:FindFirstChild("Plate")
+    
+    local targetPos = fPosOf(plate) or fPosOf(keypad) or fPosOf(frontDoor)
+    if targetPos then
+        root.CFrame = CFrame.new(targetPos + Vector3.new(0, 3, -2))
+        AutoStartTeleported = true
+    end
+end
+
+task.spawn(function()
+    while Running do
+        task.wait(AUTO_START_CHECK_INTERVAL)
+
+        if not State.AutoStart or AutoStartTeleported then
+            AutoStartReadySince = nil
+        else
+            local character = LocalPlayer.Character
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            local humanoid = character and character:FindFirstChild("Humanoid")
+            local frontDoor = Workspace:FindFirstChild("FrontDoor")
+            local puzzleItems = Workspace:FindFirstChild("PuzzleItems")
+            local introPhase = Workspace:GetAttribute("IntroPhase")
+
+            local ready = root
+                and root.Parent
+                and humanoid
+                and humanoid.Health > 0
+                and frontDoor
+                and (introPhase == "Done" or introPhase == nil)
+
+            if ready then
+                AutoStartReadySince = AutoStartReadySince or os.clock()
+                if os.clock() - AutoStartReadySince >= AUTO_START_STABLE_TIME and not AutoStartTeleported then
+                    teleportToDoor()
+                    AutoStartReadySince = nil
+                end
+            else
+                AutoStartReadySince = nil
+            end
+        end
+    end
+end)
+
 local SettingsTab = Window:AddTab({
     Name = "Settings",
     Icon = "rbxassetid://10734950309"
@@ -2363,7 +2448,7 @@ SettingsSection:AddToggle({
 
 SettingsSection:AddToggle({
     Title = "Fullbright",
-    Default = State.Fullbright,
+    Default = false,
     Callback = function(value)
         setFullbright(value)
         saveConfig()
