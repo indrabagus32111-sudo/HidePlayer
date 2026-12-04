@@ -1783,7 +1783,7 @@ local function findSubmitPasscodeRemote()
     return nil
 end
 
-local KEY_STOP_DURATION = 0.1
+local KEY_STOP_DURATION = 0.3
 
 local function collectKeyEntry(entry, jobKey)
     if KKG.farm ~= jobKey then
