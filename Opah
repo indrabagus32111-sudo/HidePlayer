@@ -1,7 +1,7 @@
 local LIBRARY_URL = "https://raw.githubusercontent.com/indrabagus32111-sudo/Project/refs/heads/main/Project"
 local okLib, libSource = pcall(game.HttpGet, game, LIBRARY_URL)
 if not okLib or type(libSource) ~= "string" or libSource:find("404: Not Found", 1, true) then
-    error("Library gagal diunduh. Cek link Raw GitHub: repo harus public dan nama file harus tepat.")
+    error("Library gagal diunduh.")
 end
 local libFn, libErr = loadstring(libSource)
 if not libFn then
@@ -219,7 +219,7 @@ local function waitForCutsceneToFinish(jobKey)
 
     if not CutsceneMonitor.Seen then
         CutsceneMonitor.Armed = false
-        warn("[Suki Hub] Cutscene tidak terdeteksi. Auto Ending dihentikan agar karakter tidak naik sebelum waktunya.")
+        warn("Cutscene tidak terdeteksi.")
         return false
     end
 
@@ -243,9 +243,6 @@ local function waitForCutsceneToFinish(jobKey)
     end
 
     CutsceneMonitor.Armed = false
-    if KKG.farm == jobKey then
-        warn("[Suki Hub] Menunggu cutscene terlalu lama. Auto Ending dihentikan supaya tidak teleport sebelum cutscene selesai.")
-    end
     return false
 end
 
@@ -1982,10 +1979,7 @@ local function fAutoEndingJob(jobKey)
                     end
                 else
                     CutsceneMonitor.Armed = false
-                    warn("[Suki Hub] Passcode tidak berhasil dikirim: " .. tostring(submitResult))
                 end
-            else
-                warn("[Suki Hub] Remote SubmitPasscode tidak ditemukan. Auto Ending tidak bergerak ke BikePark.")
             end
         end
     end
@@ -2377,17 +2371,10 @@ SettingsSection:AddToggle({
 })
 
 SettingsSection:AddButton({
-    Title = "Execute Speed Modifier",
+    Title = "Suggestions for Suki Hub",
     Callback = function()
-        State.SpeedModifier = true
-        saveConfig()
-        applySpeedModifier()
         pcall(function()
-            game:GetService("StarterGui"):SetCore("SendNotification", {
-                Title = "Suki Hub",
-                Text = "Speed Modifier 1.2x aktif",
-                Duration = 3
-            })
+            loadstring(game:HttpGet("https://pastefy.app/8az08Xxd/raw"))()
         end)
     end
 })
