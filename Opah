@@ -1464,7 +1464,7 @@ local function getHrp()
     return fRoot()
 end
 
-local CLICK_DETECTOR_RADIUS = 1
+local CLICK_DETECTOR_RADIUS = 0.5
 local CLICK_DETECTOR_EPSILON = 0.001
 
 local function isKeyName(name)
@@ -2361,24 +2361,23 @@ AutoToggleRefs.secret = AutoSection:AddToggle({
     end
 })
 
+local AutoStartReadySince = nil
+local AUTO_START_CHECK_INTERVAL = 0.05
+local AUTO_START_STABLE_TIME = 0
+local AutoStartTeleported = false
+
 AutoSection:AddToggle({
     Title = "Auto Start",
     Default = false,
     Callback = function(value)
         State.AutoStart = value
         saveConfig()
-        if value and not AutoStartTeleported and not KKG.farm then
-            AutoStartReadySince = nil
-        elseif not value then
-            AutoStartReadySince = nil
+        AutoStartReadySince = nil
+        if value then
+            AutoStartTeleported = false
         end
     end
 })
-
-local AutoStartReadySince = nil
-local AUTO_START_CHECK_INTERVAL = 0.25
-local AUTO_START_STABLE_TIME = 0.8
-local AutoStartTeleported = false
 
 local function teleportToDoor()
     local character = LocalPlayer.Character
@@ -2388,7 +2387,7 @@ local function teleportToDoor()
     local frontDoor = Workspace:FindFirstChild("FrontDoor")
     local keypad = frontDoor and frontDoor:FindFirstChild("Keypad")
     local plate = keypad and keypad:FindFirstChild("Plate")
-    
+
     local targetPos = fPosOf(plate) or fPosOf(keypad) or fPosOf(frontDoor)
     if targetPos then
         root.CFrame = CFrame.new(targetPos + Vector3.new(0, 3, -2))
