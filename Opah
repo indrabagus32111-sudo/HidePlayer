@@ -1,7 +1,3 @@
--- ==========================================
--- Suki Hub - Malam Bersama Opah (Updated)
--- ==========================================
-
 local LIBRARY_URL = "https://raw.githubusercontent.com/indrabagus32111-sudo/Project/refs/heads/main/Project"
 local okLib, libSource = pcall(game.HttpGet, game, LIBRARY_URL)
 if not okLib or type(libSource) ~= "string" or libSource:find("404: Not Found", 1, true) then
@@ -43,7 +39,6 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local SoundService = game:GetService("SoundService")
 local Lighting = game:GetService("Lighting")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -145,41 +140,6 @@ local function applySpeedModifier()
 end
 
 local KKG
-
--- Instant Interact Helper (Automatic activation when Auto tab is running)
-local function makeInstant(prompt)
-    pcall(function()
-        prompt.HoldDuration = 0
-        prompt.RequiresLineOfSight = false
-        if prompt.MaxActivationDistance < 30 then
-            prompt.MaxActivationDistance = 30
-        end
-    end)
-end
-
-RunService.Heartbeat:Connect(function()
-    if KKG and KKG.farm ~= nil then
-        pcall(function()
-            for _, desc in ipairs(Workspace:GetDescendants()) do
-                if desc:IsA("ProximityPrompt") then
-                    makeInstant(desc)
-                end
-            end
-        end)
-    end
-end)
-
-ProximityPromptService.PromptShown:Connect(function(prompt)
-    if KKG and KKG.farm ~= nil then
-        makeInstant(prompt)
-    end
-end)
-
-Workspace.DescendantAdded:Connect(function(child)
-    if child:IsA("ProximityPrompt") and KKG and KKG.farm ~= nil then
-        makeInstant(child)
-    end
-end)
 
 local CutsceneMonitor = {
     Armed = false,
@@ -1482,8 +1442,88 @@ local function fFirePrompt(prompt)
     return fired
 end
 
+local player = LocalPlayer
+
+local function getHrp()
+    return fRoot()
+end
+
+local CLICK_DETECTOR_RADIUS = 0.5
+local CLICK_DETECTOR_EPSILON = 0.001
+
 local function isKeyName(name)
     return tostring(name or ""):lower():find("key", 1, true) ~= nil
+end
+
+local function getClickDetectorPart(detector)
+    if not detector then return nil end
+    local part = detector.Parent
+    if part and part:IsA("BasePart") then
+        return part
+    end
+    return detector:FindFirstAncestorWhichIsA("BasePart")
+end
+
+local function clampClickDetectorDistance(detector)
+    if not detector or not detector:IsA("ClickDetector") then
+        return
+    end
+    pcall(function()
+        detector.MaxActivationDistance = CLICK_DETECTOR_RADIUS
+    end)
+end
+
+local function isClickDetectorInRange(detector, part)
+    if not detector or not detector.Parent or not part or not part.Parent then
+        return false
+    end
+    local hrp = getHrp()
+    if not hrp then
+        return false
+    end
+
+    clampClickDetectorDistance(detector)
+    local distance = (part.Position - hrp.Position).Magnitude
+    return distance <= CLICK_DETECTOR_RADIUS + CLICK_DETECTOR_EPSILON
+end
+
+for _, descendant in ipairs(Workspace:GetDescendants()) do
+    if descendant:IsA("ClickDetector") then
+        clampClickDetectorDistance(descendant)
+    end
+end
+
+Workspace.DescendantAdded:Connect(function(descendant)
+    if descendant:IsA("ClickDetector") then
+        clampClickDetectorDistance(descendant)
+    end
+end)
+
+local function nearby(radius)
+    local result = { prompts = {}, clicks = {} }
+    local hrp = getHrp()
+    if not hrp then return result end
+
+    local promptRadius = math.max(tonumber(radius) or 12, 0)
+    for _, inst in ipairs(Workspace:GetDescendants()) do
+        if inst:IsA("ProximityPrompt") then
+            local part = inst.Parent
+            if part and not part:IsA("BasePart") then
+                part = inst:FindFirstAncestorWhichIsA("BasePart")
+            end
+            if part and (part.Position - hrp.Position).Magnitude <= promptRadius then
+                table.insert(result.prompts, { inst = inst })
+            end
+        elseif inst:IsA("ClickDetector") then
+            local part = getClickDetectorPart(inst)
+            clampClickDetectorDistance(inst)
+            if part and isClickDetectorInRange(inst, part) then
+                table.insert(result.clicks, { inst = inst, part = part })
+            end
+        end
+    end
+
+    return result
 end
 
 local function firePrompt(pp)
@@ -1502,10 +1542,36 @@ local function firePrompt(pp)
     end
 end
 
+local function fireNearby(radius)
+    local r = nearby(radius)
+    local n = 0
+    for _, e in ipairs(r.prompts) do
+        if e.inst and e.inst.Parent and e.inst.Enabled then
+            firePrompt(e.inst)
+            n = n + 1
+        end
+    end
+    if type(fireclickdetector) == "function" then
+        for _, e in ipairs(r.clicks) do
+            local detector = e.inst
+            local part = e.part
+            if isClickDetectorInRange(detector, part) then
+                local ok = pcall(function()
+                    fireclickdetector(detector)
+                end)
+                if ok then
+                    n = n + 1
+                end
+            end
+        end
+    end
+    return n
+end
+
 local function keyToolCount()
     local n = 0
-    local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
-    local c = LocalPlayer.Character
+    local bp = player:FindFirstChildOfClass("Backpack")
+    local c = player.Character
     if bp then
         for _, t in ipairs(bp:GetChildren()) do
             if t:IsA("Tool") and isKeyName(t.Name:lower()) then n = n + 1 end
@@ -1517,6 +1583,38 @@ local function keyToolCount()
         end
     end
     return n
+end
+
+local function useKeyTools()
+    local bp = player:FindFirstChildOfClass("Backpack")
+    local hum = getHum()
+    if not bp or not hum then return end
+    for _, t in ipairs(bp:GetChildren()) do
+        if t:IsA("Tool") and isKeyName(t.Name:lower()) then
+            pcall(function() hum:EquipTool(t) end)
+            task.wait(0.15)
+            pcall(function() t:Activate() end)
+            task.wait(0.15)
+        end
+    end
+end
+
+local function trigger(obj, part, radius)
+    local hrp = getHrp()
+    if not obj then return end
+
+    local pp = obj:IsA("ProximityPrompt") and obj or obj:FindFirstChildWhichIsA("ProximityPrompt", true)
+    if pp then firePrompt(pp) end
+
+    if firetouchinterest and hrp and part then
+        pcall(function()
+            firetouchinterest(hrp, part, 0)
+            task.wait(0.05)
+            firetouchinterest(hrp, part, 1)
+        end)
+    end
+
+    fireNearby(radius)
 end
 
 local function getKeyTouchPart(target, prompt)
@@ -1544,6 +1642,29 @@ local function waitUntilCondition(checkFn, timeout, jobKey)
         task.wait(0.15)
     end
     return checkFn()
+end
+
+local function fVisit(target, waitTime, checkFn, jobKey)
+    local pos = fPosOf(target)
+    if not pos then return false end
+    local prompt = findPromptNear(target)
+    if not fMoveTo(pos + Vector3.new(0, 1.5, 0), 1.6) then return false end
+
+    if prompt then
+        for _ = 1, 3 do
+            if jobKey and KKG.farm ~= jobKey then return false end
+            if checkFn and checkFn() then break end
+            fFirePrompt(prompt)
+            task.wait(0.25)
+        end
+    end
+
+    if checkFn and jobKey then
+        waitUntilCondition(checkFn, waitTime or 1.2, jobKey)
+    else
+        task.wait(waitTime or 0.7)
+    end
+    return true
 end
 
 local function fGetPasscodeDigits()
@@ -1625,6 +1746,20 @@ local function fGetLocksRemaining()
     local frontDoor = Workspace:FindFirstChild("FrontDoor")
     local val = frontDoor and frontDoor:GetAttribute("LocksRemaining")
     return tonumber(val) or 0
+end
+
+local function countInventoryTools()
+    local total = 0
+    for _, container in ipairs({ LocalPlayer:FindFirstChild("Backpack"), LocalPlayer.Character }) do
+        if container then
+            for _, child in ipairs(container:GetChildren()) do
+                if child:IsA("Tool") then
+                    total = total + 1
+                end
+            end
+        end
+    end
+    return total
 end
 
 local function hasKeyInInventory(color)
@@ -1732,7 +1867,7 @@ local function collectKeyEntry(entry, jobKey)
             end
         end
 
-        fFirePrompt(prompt)
+        trigger(target, keyPart, 12)
 
         local pickupDeadline = os.clock() + KEY_STOP_DURATION
         while KKG.farm == jobKey and os.clock() < pickupDeadline do
