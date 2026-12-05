@@ -1449,54 +1449,27 @@ local function getHrp()
 end
 
 local CLICK_DETECTOR_RADIUS = 0.5
-local clampedClickDetectors = setmetatable({}, {__mode = "k"})
+local CLICK_DETECTOR_EPSILON = 0.001
 
 local function isKeyName(name)
     return tostring(name or ""):lower():find("key", 1, true) ~= nil
 end
 
 local function getClickDetectorPart(detector)
-    if not detector or not detector.Parent then
-        return nil
+    if not detector then return nil end
+    local part = detector.Parent
+    if part and part:IsA("BasePart") then
+        return part
     end
-
-    local parent = detector.Parent
-    if parent:IsA("BasePart") then
-        return parent
-    end
-
-    if parent:IsA("Model") then
-        return parent.PrimaryPart or parent:FindFirstChildWhichIsA("BasePart", true)
-    end
-
-    return parent:FindFirstAncestorWhichIsA("BasePart")
+    return detector:FindFirstAncestorWhichIsA("BasePart")
 end
 
 local function clampClickDetectorDistance(detector)
     if not detector or not detector:IsA("ClickDetector") then
         return
     end
-
     pcall(function()
-        if detector.MaxActivationDistance ~= CLICK_DETECTOR_RADIUS then
-            detector.MaxActivationDistance = CLICK_DETECTOR_RADIUS
-        end
-    end)
-
-    if clampedClickDetectors[detector] then
-        return
-    end
-
-    clampedClickDetectors[detector] = true
-
-    pcall(function()
-        detector:GetPropertyChangedSignal("MaxActivationDistance"):Connect(function()
-            if detector.Parent and detector.MaxActivationDistance ~= CLICK_DETECTOR_RADIUS then
-                pcall(function()
-                    detector.MaxActivationDistance = CLICK_DETECTOR_RADIUS
-                end)
-            end
-        end)
+        detector.MaxActivationDistance = CLICK_DETECTOR_RADIUS
     end)
 end
 
@@ -1504,16 +1477,14 @@ local function isClickDetectorInRange(detector, part)
     if not detector or not detector.Parent or not part or not part.Parent then
         return false
     end
-
     local hrp = getHrp()
-    if not hrp or not hrp.Parent then
+    if not hrp then
         return false
     end
 
     clampClickDetectorDistance(detector)
-
-    local distance = (hrp.Position - part.Position).Magnitude
-    return distance <= CLICK_DETECTOR_RADIUS
+    local distance = (part.Position - hrp.Position).Magnitude
+    return distance <= CLICK_DETECTOR_RADIUS + CLICK_DETECTOR_EPSILON
 end
 
 for _, descendant in ipairs(Workspace:GetDescendants()) do
@@ -1529,30 +1500,25 @@ Workspace.DescendantAdded:Connect(function(descendant)
 end)
 
 local function nearby(radius)
-    local result = {prompts = {}, clicks = {}}
+    local result = { prompts = {}, clicks = {} }
     local hrp = getHrp()
-    if not hrp then
-        return result
-    end
+    if not hrp then return result end
 
     local promptRadius = math.max(tonumber(radius) or 12, 0)
-
     for _, inst in ipairs(Workspace:GetDescendants()) do
         if inst:IsA("ProximityPrompt") then
             local part = inst.Parent
             if part and not part:IsA("BasePart") then
                 part = inst:FindFirstAncestorWhichIsA("BasePart")
             end
-
             if part and (part.Position - hrp.Position).Magnitude <= promptRadius then
-                table.insert(result.prompts, {inst = inst})
+                table.insert(result.prompts, { inst = inst })
             end
         elseif inst:IsA("ClickDetector") then
             local part = getClickDetectorPart(inst)
             clampClickDetectorDistance(inst)
-
             if part and isClickDetectorInRange(inst, part) then
-                table.insert(result.clicks, {inst = inst, part = part})
+                table.insert(result.clicks, { inst = inst, part = part })
             end
         end
     end
@@ -1561,23 +1527,11 @@ local function nearby(radius)
 end
 
 local function firePrompt(pp)
-    if not pp or not pp.Parent then
-        return
-    end
-
-    pcall(function()
-        pp.HoldDuration = 0
-    end)
-
-    pcall(function()
-        pp.RequiresLineOfSight = false
-    end)
-
-    pcall(function()
-        pp.MaxActivationDistance = math.max(pp.MaxActivationDistance, 30)
-    end)
-
-    if type(fireproximityprompt) == "function" then
+    if not pp or not pp.Parent then return end
+    pcall(function() pp.HoldDuration = 0 end)
+    pcall(function() pp.RequiresLineOfSight = false end)
+    pcall(function() pp.MaxActivationDistance = math.max(pp.MaxActivationDistance, 30) end)
+    if fireproximityprompt then
         pcall(fireproximityprompt, pp)
     else
         pcall(function()
@@ -1589,34 +1543,29 @@ local function firePrompt(pp)
 end
 
 local function fireNearby(radius)
-    local result = nearby(radius)
-    local count = 0
-
-    for _, entry in ipairs(result.prompts) do
-        if entry.inst and entry.inst.Parent and entry.inst.Enabled then
-            firePrompt(entry.inst)
-            count += 1
+    local r = nearby(radius)
+    local n = 0
+    for _, e in ipairs(r.prompts) do
+        if e.inst and e.inst.Parent and e.inst.Enabled then
+            firePrompt(e.inst)
+            n = n + 1
         end
     end
-
     if type(fireclickdetector) == "function" then
-        for _, entry in ipairs(result.clicks) do
-            local detector = entry.inst
-            local part = entry.part
-
+        for _, e in ipairs(r.clicks) do
+            local detector = e.inst
+            local part = e.part
             if isClickDetectorInRange(detector, part) then
-                local success = pcall(function()
+                local ok = pcall(function()
                     fireclickdetector(detector)
                 end)
-
-                if success then
-                    count += 1
+                if ok then
+                    n = n + 1
                 end
             end
         end
     end
-
-    return count
+    return n
 end
 
 local function keyToolCount()
@@ -1745,7 +1694,7 @@ local function fScanPuzzleData()
     local frontDoor = Workspace:FindFirstChild("FrontDoor")
     local locks = frontDoor and frontDoor:FindFirstChild("PuzzleLocks")
     if locks then
-        foreach _, lock in ipairs(locks:GetChildren()) do
+        for _, lock in ipairs(locks:GetChildren()) do
             local color = normalizeColor(lock:GetAttribute("KeyColor"))
                 or normalizeColor(findKeyColorName(lock.Name))
             local prompt = findPromptNear(lock)
