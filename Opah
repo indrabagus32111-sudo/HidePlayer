@@ -1427,7 +1427,7 @@ local function getHrp()
 return fRoot()
 end
 
-local INTERACTION_STUDS = 2
+local INTERACTION_STUDS = 5
 local originalPromptDistances = setmetatable({}, {__mode = "k"})
 local originalClickDistances = setmetatable({}, {__mode = "k"})
 
