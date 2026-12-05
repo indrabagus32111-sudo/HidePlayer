@@ -1,4 +1,4 @@
-LOCAL LIBRARY_URL = "https://raw.githubusercontent.com/indrabagus32111-sudo/Project/refs/heads/main/Project"
+local LIBRARY_URL = "https://raw.githubusercontent.com/indrabagus32111-sudo/Project/refs/heads/main/Project"
 local okLib, libSource = pcall(game.HttpGet, game, LIBRARY_URL)
 if not okLib or type(libSource) ~= "string" or libSource:find("404: Not Found", 1, true) then
     error("Library gagal diunduh.")
