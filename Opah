@@ -169,7 +169,7 @@ end
 
 local guiEnabled = true  
 local buttonVisible = false  
-pcall(function()  
+pcall(function)  
     if cutsceneGui:IsA("ScreenGui") then  
         guiEnabled = cutsceneGui.Enabled  
     end  
@@ -1448,7 +1448,7 @@ local function getHrp()
 return fRoot()
 end
 
-local CLICK_DETECTOR_RADIUS = 1000
+local CLICK_DETECTOR_RADIUS = 12
 local clampedClickDetectors = setmetatable({}, {__mode = "k"})
 
 local function isKeyName(name)
