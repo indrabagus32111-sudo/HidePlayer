@@ -1326,35 +1326,31 @@ KKG = {
     moveId = 0,
     moveSpeed = 160,
     moveStep = 0.05,
-    originalNoclip = nil,
 }
 
 local AutoToggleRefs = {}
 local isSyncingToggles = false
-local toggleSyncVersion = 0
 
-local function syncAutoToggles(activeMode)
-    toggleSyncVersion += 1
-    local currentVersion = toggleSyncVersion
+local function setAutoToggleVisual(mode, enabled)
+    local toggle = AutoToggleRefs[mode]
+    if not toggle then return end
     isSyncingToggles = true
-
-    for mode, toggle in pairs(AutoToggleRefs) do
-        if toggle then
-            pcall(function()
-                if type(toggle.Set) == "function" then
-                    toggle:Set(mode == activeMode)
-                elseif type(toggle.SetValue) == "function" then
-                    toggle:SetValue(mode == activeMode)
-                end
-            end)
-        end
-    end
-
-    task.delay(0.25, function()
-        if toggleSyncVersion == currentVersion then
-            isSyncingToggles = false
+    pcall(function()
+        if type(toggle.Set) == "function" then
+            toggle:Set(enabled)
+        elseif type(toggle.SetValue) == "function" then
+            toggle:SetValue(enabled)
         end
     end)
+    task.defer(function()
+        isSyncingToggles = false
+    end)
+end
+
+local function syncAutoToggles(activeMode)
+    for mode in pairs(AutoToggleRefs) do
+        setAutoToggleVisual(mode, mode == activeMode)
+    end
 end
 
 local function normalizeColor(val)
@@ -1437,21 +1433,12 @@ local function fFirePrompt(prompt)
     end)
 
     local fired = false
-
-    if type(fireproximityprompt) == "function" then
-        local ok = pcall(function()
+    pcall(function()
+        if type(fireproximityprompt) == "function" then
             fireproximityprompt(prompt)
-        end)
-        fired = ok
-    else
-        local ok = pcall(function()
-            prompt:InputHoldBegin()
-            task.wait(0.1)
-            prompt:InputHoldEnd()
-        end)
-        fired = ok
-    end
-
+            fired = true
+        end
+    end)
     return fired
 end
 
@@ -1462,46 +1449,19 @@ local function getHrp()
 end
 
 local CLICK_DETECTOR_RADIUS = 0.5
+local CLICK_DETECTOR_EPSILON = 0.001
 
 local function isKeyName(name)
-    local normalized = tostring(name or ""):lower()
-    return normalized:find("key", 1, true) ~= nil
-        and normalized:find("keypad", 1, true) == nil
+    return tostring(name or ""):lower():find("key", 1, true) ~= nil
 end
 
 local function getClickDetectorPart(detector)
-    if not detector or not detector:IsA("ClickDetector") then
-        return nil
+    if not detector then return nil end
+    local part = detector.Parent
+    if part and part:IsA("BasePart") then
+        return part
     end
-
-    local parent = detector.Parent
-    if parent and parent:IsA("BasePart") then
-        return parent
-    end
-
     return detector:FindFirstAncestorWhichIsA("BasePart")
-end
-
-local function findClickDetectorNear(target)
-    if not target then
-        return nil
-    end
-
-    if target:IsA("ClickDetector") then
-        return target
-    end
-
-    local direct = target:FindFirstChildWhichIsA("ClickDetector", true)
-    if direct then
-        return direct
-    end
-
-    local model = target:IsA("Model") and target or target:FindFirstAncestorOfClass("Model")
-    if model then
-        return model:FindFirstChildWhichIsA("ClickDetector", true)
-    end
-
-    return nil
 end
 
 local function clampClickDetectorDistance(detector)
@@ -1517,54 +1477,14 @@ local function isClickDetectorInRange(detector, part)
     if not detector or not detector.Parent or not part or not part.Parent then
         return false
     end
-
-    local hrp = getHrp()
-    if not hrp or not hrp.Parent then
-        return false
-    end
-
-    clampClickDetectorDistance(detector)
-    return (part.Position - hrp.Position).Magnitude <= CLICK_DETECTOR_RADIUS
-end
-
-local function fireClickDetector(detector)
-    if type(fireclickdetector) ~= "function" then
-        return false
-    end
-
-    local part = getClickDetectorPart(detector)
-    if not isClickDetectorInRange(detector, part) then
-        return false
-    end
-
-    local ok = pcall(function()
-        fireclickdetector(detector)
-    end)
-
-    return ok
-end
-
-local function moveToClickDetector(detector)
-    local part = getClickDetectorPart(detector)
-    if not part then
-        return false
-    end
-
     local hrp = getHrp()
     if not hrp then
         return false
     end
 
-    if isClickDetectorInRange(detector, part) then
-        return true
-    end
-
-    if not fMoveTo(part.Position, 0.1) then
-        return false
-    end
-
-    RunService.Heartbeat:Wait()
-    return isClickDetectorInRange(detector, part)
+    clampClickDetectorDistance(detector)
+    local distance = (part.Position - hrp.Position).Magnitude
+    return distance <= CLICK_DETECTOR_RADIUS + CLICK_DETECTOR_EPSILON
 end
 
 for _, descendant in ipairs(Workspace:GetDescendants()) do
@@ -1622,7 +1542,7 @@ local function firePrompt(pp)
     end
 end
 
-local function fireNearby(radius, ignoredDetector)
+local function fireNearby(radius)
     local r = nearby(radius)
     local n = 0
     for _, e in ipairs(r.prompts) do
@@ -1635,7 +1555,7 @@ local function fireNearby(radius, ignoredDetector)
         for _, e in ipairs(r.clicks) do
             local detector = e.inst
             local part = e.part
-            if detector ~= ignoredDetector and isClickDetectorInRange(detector, part) then
+            if isClickDetectorInRange(detector, part) then
                 local ok = pcall(function()
                     fireclickdetector(detector)
                 end)
@@ -1681,22 +1601,10 @@ end
 
 local function trigger(obj, part, radius)
     local hrp = getHrp()
-    if not obj then
-        return false
-    end
+    if not obj then return end
 
     local pp = obj:IsA("ProximityPrompt") and obj or obj:FindFirstChildWhichIsA("ProximityPrompt", true)
-    if pp then
-        firePrompt(pp)
-    end
-
-    local detector = findClickDetectorNear(obj)
-    if detector then
-        if not moveToClickDetector(detector) then
-            return false
-        end
-        fireClickDetector(detector)
-    end
+    if pp then firePrompt(pp) end
 
     if firetouchinterest and hrp and part then
         pcall(function()
@@ -1706,8 +1614,7 @@ local function trigger(obj, part, radius)
         end)
     end
 
-    fireNearby(radius, detector)
-    return true
+    fireNearby(radius)
 end
 
 local function getKeyTouchPart(target, prompt)
@@ -1783,52 +1690,32 @@ local function fGetPasscodeDigits()
 end
 
 local function fScanPuzzleData()
-    local data = {
-        keys = {},
-        locks = {}
-    }
-
+    local data = { keys = {}, locks = {} }
     local frontDoor = Workspace:FindFirstChild("FrontDoor")
-    local locksFolder = frontDoor and frontDoor:FindFirstChild("PuzzleLocks")
-
-    if locksFolder then
-        for _, lock in ipairs(locksFolder:GetChildren()) do
+    local locks = frontDoor and frontDoor:FindFirstChild("PuzzleLocks")
+    if locks then
+        for _, lock in ipairs(locks:GetChildren()) do
             local color = normalizeColor(lock:GetAttribute("KeyColor"))
                 or normalizeColor(findKeyColorName(lock.Name))
             local prompt = findPromptNear(lock)
-            local detector = findClickDetectorNear(lock)
-
-            if color and (prompt or detector) then
-                data.locks[color] = {
-                    target = lock,
-                    prompt = prompt,
-                    clickDetector = detector
-                }
+            if color and prompt then
+                data.locks[color] = prompt
             end
         end
     end
 
     local seenKeys = {}
-    local itemsFolder = Workspace:FindFirstChild("PuzzleItems")
-
-    if itemsFolder then
-        for _, item in ipairs(itemsFolder:GetChildren()) do
-            local itemType = tostring(item:GetAttribute("ItemType") or ""):lower()
+    local items = Workspace:FindFirstChild("PuzzleItems")
+    if items then
+        for _, item in ipairs(items:GetChildren()) do
+            local itemType = tostring(item:GetAttribute("ItemType") or "")
             local attrColor = normalizeColor(item:GetAttribute("KeyColor"))
-            local prompt = findPromptNear(item)
-            local detector = findClickDetectorNear(item)
-            local itemName = item.Name:lower()
-            local looksLikeKey = itemType == "key"
-                or attrColor ~= nil
-                or (itemName:find("key", 1, true) ~= nil and itemName:find("keypad", 1, true) == nil)
-
-            if looksLikeKey and (prompt or detector) then
+            if itemType:lower() == "key" or attrColor or item.Name:lower():find("key", 1, true) then
                 seenKeys[item] = true
                 table.insert(data.keys, {
                     target = item,
                     color = attrColor or normalizeColor(findKeyColorName(item.Name)),
-                    prompt = prompt,
-                    clickDetector = detector
+                    prompt = findPromptNear(item)
                 })
             end
         end
@@ -1838,44 +1725,16 @@ local function fScanPuzzleData()
         if prompt and prompt.Parent then
             local model = prompt:FindFirstAncestorOfClass("Model") or prompt.Parent
             if not seenKeys[model] and not seenKeys[prompt] then
-                seenKeys[model] = true
-                local displayName = getDisplayName(prompt, model.Name)
+                seenKeys[prompt] = true
+                local disp = getDisplayName(prompt, model.Name)
                 table.insert(data.keys, {
                     target = model,
                     color = normalizeColor(model:GetAttribute("KeyColor"))
-                        or normalizeColor(findKeyColorName(displayName))
+                        or normalizeColor(findKeyColorName(disp))
                         or normalizeColor(findKeyColorName(prompt.ObjectText))
                         or normalizeColor(findKeyColorName(prompt.ActionText)),
-                    prompt = prompt,
-                    clickDetector = findClickDetectorNear(model)
+                    prompt = prompt
                 })
-            end
-        end
-    end
-
-    for _, descendant in ipairs(Workspace:GetDescendants()) do
-        if descendant:IsA("ClickDetector") then
-            local part = getClickDetectorPart(descendant)
-            local model = part and part:FindFirstAncestorOfClass("Model")
-            local target = model or part
-
-            if target and not seenKeys[target] then
-                local itemType = tostring(target:GetAttribute("ItemType") or ""):lower()
-                local attrColor = normalizeColor(target:GetAttribute("KeyColor"))
-                local targetName = target.Name:lower()
-                local looksLikeKey = itemType == "key"
-                    or attrColor ~= nil
-                    or (targetName:find("key", 1, true) ~= nil and targetName:find("keypad", 1, true) == nil)
-
-                if looksLikeKey then
-                    seenKeys[target] = true
-                    table.insert(data.keys, {
-                        target = target,
-                        color = attrColor or normalizeColor(findKeyColorName(target.Name)),
-                        prompt = findPromptNear(target),
-                        clickDetector = descendant
-                    })
-                end
             end
         end
     end
@@ -1954,348 +1813,174 @@ local function collectKeyEntry(entry, jobKey)
 
     local target = entry and entry.target
     local prompt = (entry and entry.prompt) or findPromptNear(target)
-    local detector = (entry and entry.clickDetector) or findClickDetectorNear(target)
-
-    if not target or (not prompt and not detector) then
+    if not target or not prompt or not prompt.Parent then
         return false
     end
 
     local color = entry.color
     local initialKeyCount = keyToolCount()
-    local clickPart = detector and getClickDetectorPart(detector) or nil
-    local keyPart = clickPart or getKeyTouchPart(target, prompt)
-    local keyPosition
-
-    if clickPart then
-        keyPosition = clickPart.Position
-    else
-        keyPosition = fPosOf(prompt or target)
-    end
-
-    if not keyPosition then
+    local keyPos = fPosOf(prompt) or fPosOf(target)
+    if not keyPos then
         return false
     end
 
-    local moveTarget = clickPart and clickPart.Position or (keyPosition + Vector3.new(0, 1, 0))
-    local moveTolerance = clickPart and 0.1 or 1.4
-
-    if not fMoveTo(moveTarget, moveTolerance) then
+    if not fMoveTo(keyPos + Vector3.new(0, 1.0, 0), 1.4) then
         return false
     end
+
+    local keyPart = getKeyTouchPart(target, prompt)
 
     local function isCollected()
-        return hasKeyInInventory(color)
-            or keyToolCount() > initialKeyCount
-            or not target.Parent
-    end
-
-    if isCollected() then
         return hasKeyInInventory(color) or keyToolCount() > initialKeyCount
     end
 
-    for attempt = 1, 8 do
+    if isCollected() then
+        return true
+    end
+
+    for attempt = 1, 6 do
         if KKG.farm ~= jobKey then
             return false
         end
 
-        if hasKeyInInventory(color) or keyToolCount() > initialKeyCount then
+        if isCollected() then
             return true
         end
 
-        if not target.Parent then
-            local disappearanceDeadline = os.clock() + 0.8
+        if not prompt.Parent then
+            local disappearanceDeadline = os.clock() + KEY_STOP_DURATION
             while KKG.farm == jobKey and os.clock() < disappearanceDeadline do
-                if hasKeyInInventory(color) or keyToolCount() > initialKeyCount then
+                if isCollected() then
                     return true
                 end
-                task.wait(0.05)
+                task.wait(0.1)
             end
-            return hasKeyInInventory(color) or keyToolCount() > initialKeyCount
+            return isCollected()
         end
 
-        if detector and detector.Parent then
-            local currentPart = getClickDetectorPart(detector)
-            if not currentPart then
+        local currentRoot = fRoot()
+        local currentPromptPos = fPosOf(prompt)
+        if currentRoot and currentPromptPos
+            and (currentRoot.Position - (currentPromptPos + Vector3.new(0, 1.0, 0))).Magnitude > 3 then
+            if not fMoveTo(currentPromptPos + Vector3.new(0, 1.0, 0), 1.4) then
                 return false
             end
+        end
 
-            if not isClickDetectorInRange(detector, currentPart) then
-                if not fMoveTo(currentPart.Position, 0.1) then
-                    return false
-                end
+        trigger(target, keyPart, 12)
+
+        local pickupDeadline = os.clock() + KEY_STOP_DURATION
+        while KKG.farm == jobKey and os.clock() < pickupDeadline do
+            if isCollected() then
+                return true
             end
+            task.wait(0.05)
+        end
 
-            fireClickDetector(detector)
-        elseif prompt and prompt.Parent then
-            local currentPromptPosition = fPosOf(prompt)
-            local currentRoot = fRoot()
-
-            if currentRoot and currentPromptPosition
-                and (currentRoot.Position - (currentPromptPosition + Vector3.new(0, 1, 0))).Magnitude > 2 then
-                if not fMoveTo(currentPromptPosition + Vector3.new(0, 1, 0), 1.2) then
-                    return false
-                end
-            end
-
-            fFirePrompt(prompt)
-        else
+        if KKG.farm ~= jobKey then
             return false
         end
 
-        if keyPart and firetouchinterest and fRoot() then
-            pcall(function()
-                firetouchinterest(fRoot(), keyPart, 0)
-                task.wait(0.05)
-                firetouchinterest(fRoot(), keyPart, 1)
-            end)
+        if isCollected() then
+            return true
         end
 
-        task.wait(0.2)
-
-        if hasKeyInInventory(color) or keyToolCount() > initialKeyCount then
-            return true
+        if not prompt.Parent then
+            return false
         end
     end
 
-    return hasKeyInInventory(color) or keyToolCount() > initialKeyCount
+    return isCollected()
 end
 
 local function fAutoEndingJob(jobKey)
-    local function isActive()
-        return KKG.farm == jobKey
-    end
-
     if Workspace:GetAttribute("IntroPhase") ~= "Done" then
-        local introDeadline = os.clock() + 120
+        local t0 = os.clock()
         repeat
-            if not isActive() then
-                return
-            end
             task.wait(0.25)
-        until Workspace:GetAttribute("IntroPhase") == "Done" or os.clock() >= introDeadline
+        until KKG.farm ~= jobKey or Workspace:GetAttribute("IntroPhase") == "Done" or (os.clock() - t0) > 120
     end
-
-    if not isActive() then
-        return
-    end
+    if KKG.farm ~= jobKey then return end
 
     local data = fScanPuzzleData()
-    local scanDeadline = os.clock() + 25
-
-    while isActive() and #data.keys == 0 and os.clock() < scanDeadline do
-        task.wait(0.5)
-        data = fScanPuzzleData()
-    end
-
-    if not isActive() then
-        return
-    end
-
     local unlocked = {}
-    local function unlockColor(color, lockEntry)
-        if not isActive() or not color or not lockEntry then
-            return false
-        end
-
-        local lockTarget = lockEntry.target or lockEntry
-        local lockPrompt = lockEntry.prompt or findPromptNear(lockTarget)
-        local lockDetector = lockEntry.clickDetector or findClickDetectorNear(lockTarget)
-        local lockPart = lockDetector and getClickDetectorPart(lockDetector) or nil
-
-        if not lockPrompt and not lockDetector then
-            return false
-        end
-
-        local lockPosition = lockPart and lockPart.Position or fPosOf(lockPrompt or lockTarget)
-        if not lockPosition then
-            return false
-        end
-
-        if lockDetector then
-            if not fMoveTo(lockPart.Position, 0.1) then
-                return false
-            end
-        else
-            if not fMoveTo(lockPosition + Vector3.new(0, 1, -2.5), 1.4) then
-                return false
-            end
-        end
-
-        local previousRemaining = fGetLocksRemaining()
-
-        for attempt = 1, 6 do
-            if not isActive() then
-                return false
-            end
-
-            if lockDetector and lockDetector.Parent then
-                local currentPart = getClickDetectorPart(lockDetector)
-                if currentPart then
-                    if not isClickDetectorInRange(lockDetector, currentPart) then
-                        if not fMoveTo(currentPart.Position, 0.1) then
-                            return false
-                        end
-                    end
-                    fireClickDetector(lockDetector)
-                elseif lockPrompt and lockPrompt.Parent then
-                    fFirePrompt(lockPrompt)
-                end
-            elseif lockPrompt and lockPrompt.Parent then
-                fFirePrompt(lockPrompt)
-            else
-                break
-            end
-
-            task.wait(0.3)
-
-            local remaining = fGetLocksRemaining()
-            if previousRemaining > 0 and remaining < previousRemaining then
-                return true
-            end
-
-            if lockDetector and lockDetector.Parent then
-                local currentPart = getClickDetectorPart(lockDetector)
-                if currentPart and not isClickDetectorInRange(lockDetector, currentPart) then
-                    fMoveTo(currentPart.Position, 0.1)
-                end
-            end
-        end
-
-        return fGetLocksRemaining() < previousRemaining
-    end
 
     for _, entry in ipairs(data.keys) do
-        if not isActive() then
-            return
-        end
-
+        if KKG.farm ~= jobKey then return end
         local color = entry.color
-        if not (color and unlocked[color]) then
-            local pickedUp = hasKeyInInventory(color) or collectKeyEntry(entry, jobKey)
+        if color and unlocked[color] then
+            continue
+        end
 
-            if not isActive() then
-                return
-            end
+        local pickedUp = collectKeyEntry(entry, jobKey)
+        if KKG.farm ~= jobKey then return end
 
-            if pickedUp and color then
-                local currentData = fScanPuzzleData()
-                local lockEntry = data.locks[color] or currentData.locks[color]
-                if lockEntry then
-                    unlockColor(color, lockEntry)
-                    unlocked[color] = true
+        if pickedUp and color then
+            local currentData = fScanPuzzleData()
+            local lockPrompt = data.locks[color] or currentData.locks[color]
+            local lockPos = lockPrompt and fPosOf(lockPrompt)
+            if lockPrompt and lockPos then
+                local targetLockPos = lockPos + Vector3.new(0, 1, -2.5)
+                fMoveTo(targetLockPos, 1.7)
+                local prevRem = fGetLocksRemaining()
+                for _ = 1, 4 do
+                    if KKG.farm ~= jobKey then return end
+                    fFirePrompt(lockPrompt)
+                    task.wait(0.3)
+                    if fGetLocksRemaining() < prevRem then
+                        break
+                    end
+                    fMoveTo(targetLockPos, 1.4)
                 end
-            end
-        end
-    end
-
-    local currentData = fScanPuzzleData()
-    for color, lockEntry in pairs(currentData.locks) do
-        if not isActive() then
-            return
-        end
-
-        if not unlocked[color] and hasKeyInInventory(color) then
-            if unlockColor(color, lockEntry) then
                 unlocked[color] = true
             end
         end
     end
 
     if fGetLocksRemaining() > 0 then
-        local lockDeadline = os.clock() + 30
+        local t0 = os.clock()
+        repeat
+            task.wait(0.25)
+        until KKG.farm ~= jobKey or fGetLocksRemaining() <= 0 or (os.clock() - t0) > 25
+    end
 
-        while isActive() and fGetLocksRemaining() > 0 and os.clock() < lockDeadline do
-            local refreshedData = fScanPuzzleData()
-
-            for color, lockEntry in pairs(refreshedData.locks) do
-                if not isActive() then
-                    return
+    if KKG.farm == jobKey then
+        local digits = fGetPasscodeDigits()
+        if digits and digits ~= "" then
+            local frontDoor = Workspace:FindFirstChild("FrontDoor")
+            local keypad = frontDoor and frontDoor:FindFirstChild("Keypad")
+            local plate = keypad and keypad:FindFirstChild("Plate")
+            local platePos = fPosOf(plate) or fPosOf(keypad)
+            if platePos then
+                fMoveTo(platePos + Vector3.new(0, 1, -2.5), 1.7)
+                local padPrompt = findPromptNear(keypad)
+                if padPrompt then
+                    fFirePrompt(padPrompt)
+                    task.wait(0.2)
                 end
+            end
 
-                if not unlocked[color] and hasKeyInInventory(color) then
-                    if unlockColor(color, lockEntry) then
-                        unlocked[color] = true
+            local submit = findSubmitPasscodeRemote()
+            if submit then
+                resetCutsceneMonitor()
+                local submitOk, submitResult = pcall(function()
+                    return submit:InvokeServer(digits)
+                end)
+
+                if submitOk and KKG.farm == jobKey then
+                    local cutsceneFinished = waitForCutsceneToFinish(jobKey)
+                    if cutsceneFinished and KKG.farm == jobKey then
+                        local cutscenes = Workspace:FindFirstChild("Cutscenes")
+                        local markers = cutscenes and cutscenes:FindFirstChild("Markers")
+                        local bikePos = fPosOf(markers and markers:FindFirstChild("BikePark"))
+                        if bikePos then
+                            fMoveTo(bikePos + Vector3.new(0, 3, 0), 2)
+                        end
                     end
+                else
+                    CutsceneMonitor.Armed = false
                 end
             end
-
-            task.wait(0.35)
-        end
-    end
-
-    if not isActive() then
-        return
-    end
-
-    local digitsDeadline = os.clock() + 20
-    local digits = fGetPasscodeDigits()
-
-    while isActive() and (not digits or digits == "") and os.clock() < digitsDeadline do
-        task.wait(0.5)
-        digits = fGetPasscodeDigits()
-    end
-
-    if not isActive() or not digits or digits == "" then
-        return
-    end
-
-    local frontDoor = Workspace:FindFirstChild("FrontDoor")
-    local keypad = frontDoor and frontDoor:FindFirstChild("Keypad")
-    local plate = keypad and keypad:FindFirstChild("Plate")
-    local keypadPrompt = findPromptNear(keypad or plate)
-    local keypadDetector = findClickDetectorNear(keypad or plate)
-    local keypadPart = keypadDetector and getClickDetectorPart(keypadDetector)
-
-    if keypadDetector and keypadPart then
-        fMoveTo(keypadPart.Position, 0.1)
-        if isActive() then
-            fireClickDetector(keypadDetector)
-        end
-    elseif keypadPrompt then
-        local promptPosition = fPosOf(keypadPrompt) or fPosOf(plate) or fPosOf(keypad)
-        if promptPosition then
-            fMoveTo(promptPosition + Vector3.new(0, 1, -2.5), 1.4)
-            if isActive() then
-                fFirePrompt(keypadPrompt)
-            end
-        end
-    end
-
-    if not isActive() then
-        return
-    end
-
-    local submit = findSubmitPasscodeRemote()
-    if not submit then
-        warn("[Auto Ending] SubmitPasscode remote tidak ditemukan.")
-        return
-    end
-
-    resetCutsceneMonitor()
-
-    local submitOk, submitResult = pcall(function()
-        return submit:InvokeServer(digits)
-    end)
-
-    if not submitOk then
-        CutsceneMonitor.Armed = false
-        warn("[Auto Ending] Gagal mengirim passcode: " .. tostring(submitResult))
-        return
-    end
-
-    if not isActive() then
-        CutsceneMonitor.Armed = false
-        return
-    end
-
-    local cutsceneFinished = waitForCutsceneToFinish(jobKey)
-    if cutsceneFinished and isActive() then
-        local cutscenes = Workspace:FindFirstChild("Cutscenes")
-        local markers = cutscenes and cutscenes:FindFirstChild("Markers")
-        local bikePosition = fPosOf(markers and markers:FindFirstChild("BikePark"))
-
-        if bikePosition then
-            fMoveTo(bikePosition + Vector3.new(0, 3, 0), 2)
         end
     end
 end
@@ -2577,14 +2262,6 @@ local function fAutoSecretJob(jobKey)
 end
 
 local function fTriggerRun(mode)
-    if mode ~= "ending" and mode ~= "secret" then
-        return false
-    end
-
-    if not KKG.farm then
-        KKG.originalNoclip = State.Noclip
-    end
-
     KKG.moveId = KKG.moveId + 1
     KKG.farm = nil
     KKG.mode = nil
@@ -2595,35 +2272,28 @@ local function fTriggerRun(mode)
     syncAutoToggles(mode)
 
     task.spawn(function()
+        local prevNoclip = State.Noclip
         State.Noclip = true
 
-        local ok, err = xpcall(function()
+        local ok, err = pcall(function()
             if mode == "ending" then
                 fAutoEndingJob(key)
-            else
+            elseif mode == "secret" then
                 fAutoSecretJob(key)
             end
-        end, function(message)
-            return tostring(message)
         end)
-
-        if KKG.farm == key then
-            State.Noclip = KKG.originalNoclip == true
-            KKG.originalNoclip = nil
-            KKG.farm = nil
-            KKG.mode = nil
-            syncAutoToggles(nil)
-        elseif not KKG.farm then
-            State.Noclip = KKG.originalNoclip == true
-            KKG.originalNoclip = nil
-        end
 
         if not ok then
             warn("[AutoFarm Error]: " .. tostring(err))
         end
-    end)
 
-    return true
+        State.Noclip = prevNoclip
+        if KKG.farm == key then
+            KKG.farm = nil
+            KKG.mode = nil
+            syncAutoToggles(nil)
+        end
+    end)
 end
 
 local AutoTab = Window:AddTab({
