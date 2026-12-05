@@ -1421,13 +1421,8 @@ local function fMoveTo(targetPos, reachDist)
     return false
 end
 
-local isPromptAllowedByClickDetector
-
 local function fFirePrompt(prompt)
     if not prompt or not prompt.Parent then return false end
-    if isPromptAllowedByClickDetector and not isPromptAllowedByClickDetector(prompt) then
-        return false
-    end
     pcall(function()
         prompt.Enabled = true
         prompt.HoldDuration = 0
@@ -1454,22 +1449,18 @@ local function getHrp()
 end
 
 local CLICK_DETECTOR_RADIUS = 0.5
-local ClickDetectorWatchers = {}
+local CLICK_DETECTOR_EPSILON = 0.001
 
 local function isKeyName(name)
     return tostring(name or ""):lower():find("key", 1, true) ~= nil
 end
 
 local function getClickDetectorPart(detector)
-    if not detector or not detector:IsA("ClickDetector") then
-        return nil
+    if not detector then return nil end
+    local part = detector.Parent
+    if part and part:IsA("BasePart") then
+        return part
     end
-
-    local parent = detector.Parent
-    if parent and parent:IsA("BasePart") then
-        return parent
-    end
-
     return detector:FindFirstAncestorWhichIsA("BasePart")
 end
 
@@ -1477,220 +1468,55 @@ local function clampClickDetectorDistance(detector)
     if not detector or not detector:IsA("ClickDetector") then
         return
     end
-
     pcall(function()
-        if detector.MaxActivationDistance ~= CLICK_DETECTOR_RADIUS then
-            detector.MaxActivationDistance = CLICK_DETECTOR_RADIUS
-        end
+        detector.MaxActivationDistance = CLICK_DETECTOR_RADIUS
     end)
-end
-
-local function watchClickDetector(detector)
-    if not detector or not detector:IsA("ClickDetector") then
-        return
-    end
-
-    clampClickDetectorDistance(detector)
-
-    if ClickDetectorWatchers[detector] then
-        return
-    end
-
-    local connections = {}
-
-    local okProperty, propertyConnection = pcall(function()
-        return detector:GetPropertyChangedSignal("MaxActivationDistance"):Connect(function()
-            if detector.Parent then
-                clampClickDetectorDistance(detector)
-            end
-        end)
-    end)
-
-    if okProperty and propertyConnection then
-        connections.Property = propertyConnection
-    end
-
-    local okAncestry, ancestryConnection = pcall(function()
-        return detector.AncestryChanged:Connect(function(_, parent)
-            if parent then
-                clampClickDetectorDistance(detector)
-            else
-                local current = ClickDetectorWatchers[detector]
-                if current then
-                    for _, connection in pairs(current) do
-                        pcall(function()
-                            connection:Disconnect()
-                        end)
-                    end
-                end
-                ClickDetectorWatchers[detector] = nil
-            end
-        end)
-    end)
-
-    if okAncestry and ancestryConnection then
-        connections.Ancestry = ancestryConnection
-    end
-
-    ClickDetectorWatchers[detector] = connections
-end
-
-local function getClickDetectorDistance(detector, part)
-    if not detector or not detector.Parent or not part or not part.Parent then
-        return math.huge
-    end
-
-    local hrp = getHrp()
-    if not hrp or not hrp.Parent then
-        return math.huge
-    end
-
-    return (part.Position - hrp.Position).Magnitude
 end
 
 local function isClickDetectorInRange(detector, part)
     if not detector or not detector.Parent or not part or not part.Parent then
         return false
     end
-
-    watchClickDetector(detector)
-    return getClickDetectorDistance(detector, part) <= CLICK_DETECTOR_RADIUS
-end
-
-local function getClickDetectorForPart(part)
-    if not part or not part:IsA("BasePart") then
-        return nil
+    local hrp = getHrp()
+    if not hrp then
+        return false
     end
 
-    local detector = part:FindFirstChildOfClass("ClickDetector")
-    if detector then
-        return detector
-    end
-
-    for _, descendant in ipairs(part:GetDescendants()) do
-        if descendant:IsA("ClickDetector") then
-            return descendant
-        end
-    end
-
-    return nil
-end
-
-local function getClickDetectorForTarget(target, preferredPart)
-    if target and target:IsA("ClickDetector") then
-        return target
-    end
-
-    local preferredDetector = getClickDetectorForPart(preferredPart)
-    if preferredDetector then
-        return preferredDetector
-    end
-
-    if not target then
-        return nil
-    end
-
-    if target:IsA("BasePart") then
-        local detector = getClickDetectorForPart(target)
-        if detector then
-            return detector
-        end
-    end
-
-    for _, descendant in ipairs(target:GetDescendants()) do
-        if descendant:IsA("ClickDetector") then
-            return descendant
-        end
-    end
-
-    return nil
-end
-
-local function getPromptPart(prompt)
-    if not prompt or not prompt:IsA("ProximityPrompt") then
-        return nil
-    end
-
-    local parent = prompt.Parent
-    if parent and parent:IsA("BasePart") then
-        return parent
-    end
-
-    if parent and parent:IsA("Attachment") then
-        local attachmentParent = parent.Parent
-        if attachmentParent and attachmentParent:IsA("BasePart") then
-            return attachmentParent
-        end
-    end
-
-    return prompt:FindFirstAncestorWhichIsA("BasePart")
-end
-
-local function getClickDetectorForPrompt(prompt)
-    if not prompt or not prompt:IsA("ProximityPrompt") then
-        return nil
-    end
-
-    local promptPart = getPromptPart(prompt)
-    local directDetector = getClickDetectorForPart(promptPart)
-    if directDetector then
-        return directDetector
-    end
-
-    local model = prompt:FindFirstAncestorOfClass("Model")
-    if model then
-        return getClickDetectorForTarget(model, promptPart)
-    end
-
-    return nil
-end
-
-isPromptAllowedByClickDetector = function(prompt)
-    local part = getPromptPart(prompt)
-    if not part then
-        return true
-    end
-
-    local detector = getClickDetectorForPart(part)
-    if not detector then
-        return true
-    end
-
-    return isClickDetectorInRange(detector, getClickDetectorPart(detector))
+    clampClickDetectorDistance(detector)
+    local distance = (part.Position - hrp.Position).Magnitude
+    return distance <= CLICK_DETECTOR_RADIUS + CLICK_DETECTOR_EPSILON
 end
 
 for _, descendant in ipairs(Workspace:GetDescendants()) do
     if descendant:IsA("ClickDetector") then
-        watchClickDetector(descendant)
+        clampClickDetectorDistance(descendant)
     end
 end
 
 Workspace.DescendantAdded:Connect(function(descendant)
     if descendant:IsA("ClickDetector") then
-        watchClickDetector(descendant)
+        clampClickDetectorDistance(descendant)
     end
 end)
 
 local function nearby(radius)
     local result = { prompts = {}, clicks = {} }
     local hrp = getHrp()
-    if not hrp then
-        return result
-    end
+    if not hrp then return result end
 
     local promptRadius = math.max(tonumber(radius) or 12, 0)
-
     for _, inst in ipairs(Workspace:GetDescendants()) do
         if inst:IsA("ProximityPrompt") then
-            local part = getPromptPart(inst)
-            if part
-                and (part.Position - hrp.Position).Magnitude <= promptRadius
-                and isPromptAllowedByClickDetector(inst) then
+            local part = inst.Parent
+            if part and not part:IsA("BasePart") then
+                part = inst:FindFirstAncestorWhichIsA("BasePart")
+            end
+            if part and (part.Position - hrp.Position).Magnitude <= promptRadius then
                 table.insert(result.prompts, { inst = inst })
             end
         elseif inst:IsA("ClickDetector") then
-            watchClickDetector(inst)
             local part = getClickDetectorPart(inst)
+            clampClickDetectorDistance(inst)
             if part and isClickDetectorInRange(inst, part) then
                 table.insert(result.clicks, { inst = inst, part = part })
             end
@@ -1701,71 +1527,45 @@ local function nearby(radius)
 end
 
 local function firePrompt(pp)
-    if not pp or not pp.Parent then
-        return false
+    if not pp or not pp.Parent then return end
+    pcall(function() pp.HoldDuration = 0 end)
+    pcall(function() pp.RequiresLineOfSight = false end)
+    pcall(function() pp.MaxActivationDistance = math.max(pp.MaxActivationDistance, 30) end)
+    if fireproximityprompt then
+        pcall(fireproximityprompt, pp)
+    else
+        pcall(function()
+            pp:InputHoldBegin()
+            task.wait(0.1)
+            pp:InputHoldEnd()
+        end)
     end
-
-    if isPromptAllowedByClickDetector and not isPromptAllowedByClickDetector(pp) then
-        return false
-    end
-
-    pcall(function()
-        pp.HoldDuration = 0
-    end)
-
-    pcall(function()
-        pp.RequiresLineOfSight = false
-    end)
-
-    pcall(function()
-        pp.MaxActivationDistance = math.max(pp.MaxActivationDistance, 30)
-    end)
-
-    if type(fireproximityprompt) == "function" then
-        local ok = pcall(fireproximityprompt, pp)
-        return ok
-    end
-
-    local ok = pcall(function()
-        pp:InputHoldBegin()
-        task.wait(0.1)
-        pp:InputHoldEnd()
-    end)
-
-    return ok
 end
 
 local function fireNearby(radius)
-    local nearbyObjects = nearby(radius)
-    local count = 0
-
-    for _, entry in ipairs(nearbyObjects.prompts) do
-        if entry.inst and entry.inst.Parent and entry.inst.Enabled
-            and isPromptAllowedByClickDetector(entry.inst) then
-            if firePrompt(entry.inst) then
-                count = count + 1
-            end
+    local r = nearby(radius)
+    local n = 0
+    for _, e in ipairs(r.prompts) do
+        if e.inst and e.inst.Parent and e.inst.Enabled then
+            firePrompt(e.inst)
+            n = n + 1
         end
     end
-
     if type(fireclickdetector) == "function" then
-        for _, entry in ipairs(nearbyObjects.clicks) do
-            local detector = entry.inst
-            local part = entry.part
-
+        for _, e in ipairs(r.clicks) do
+            local detector = e.inst
+            local part = e.part
             if isClickDetectorInRange(detector, part) then
                 local ok = pcall(function()
                     fireclickdetector(detector)
                 end)
-
                 if ok then
-                    count = count + 1
+                    n = n + 1
                 end
             end
         end
     end
-
-    return count
+    return n
 end
 
 local function keyToolCount()
@@ -1801,22 +1601,10 @@ end
 
 local function trigger(obj, part, radius)
     local hrp = getHrp()
-    if not obj then
-        return false
-    end
-
-    local detector = getClickDetectorForTarget(obj, part)
-    if detector then
-        local detectorPart = getClickDetectorPart(detector)
-        if not isClickDetectorInRange(detector, detectorPart) then
-            return false
-        end
-    end
+    if not obj then return end
 
     local pp = obj:IsA("ProximityPrompt") and obj or obj:FindFirstChildWhichIsA("ProximityPrompt", true)
-    if pp then
-        firePrompt(pp)
-    end
+    if pp then firePrompt(pp) end
 
     if firetouchinterest and hrp and part then
         pcall(function()
@@ -1827,86 +1615,6 @@ local function trigger(obj, part, radius)
     end
 
     fireNearby(radius)
-    return true
-end
-
-local function findClickDetectorForInteraction(target, prompt, preferredPart)
-    local part = preferredPart or (prompt and getPromptPart(prompt))
-    local detector = getClickDetectorForTarget(target, part)
-    if detector then
-        return detector
-    end
-
-    if prompt then
-        detector = getClickDetectorForPrompt(prompt)
-        if detector then
-            return detector
-        end
-    end
-
-    return nil
-end
-
-local function fMoveIntoClickDetectorRange(detector, jobKey)
-    if not detector or not detector.Parent then
-        return false
-    end
-
-    local detectorPart = getClickDetectorPart(detector)
-    if not detectorPart or not detectorPart.Parent then
-        return false
-    end
-
-    if jobKey and KKG.farm ~= jobKey then
-        return false
-    end
-
-    if not isClickDetectorInRange(detector, detectorPart) then
-        if not fMoveTo(detectorPart.Position, 0.05) then
-            return false
-        end
-    end
-
-    local deadline = os.clock() + 1
-    repeat
-        if jobKey and KKG.farm ~= jobKey then
-            return false
-        end
-
-        if isClickDetectorInRange(detector, detectorPart) then
-            return true
-        end
-
-        task.wait(0.025)
-    until os.clock() >= deadline
-
-    return isClickDetectorInRange(detector, detectorPart)
-end
-
-local function fFireClickDetector(detector, jobKey, fallbackPrompt)
-    if not fMoveIntoClickDetectorRange(detector, jobKey) then
-        return false
-    end
-
-    local detectorPart = getClickDetectorPart(detector)
-    if not isClickDetectorInRange(detector, detectorPart) then
-        return false
-    end
-
-    if type(fireclickdetector) == "function" then
-        local ok = pcall(function()
-            fireclickdetector(detector)
-        end)
-        if ok then
-            return true
-        end
-    end
-
-    if fallbackPrompt and fallbackPrompt.Parent and isPromptAllowedByClickDetector(fallbackPrompt) then
-        return fFirePrompt(fallbackPrompt)
-    end
-
-    return false
 end
 
 local function getKeyTouchPart(target, prompt)
@@ -1990,12 +1698,8 @@ local function fScanPuzzleData()
             local color = normalizeColor(lock:GetAttribute("KeyColor"))
                 or normalizeColor(findKeyColorName(lock.Name))
             local prompt = findPromptNear(lock)
-            local detector = findClickDetectorForInteraction(lock, prompt)
-            if color and (prompt or detector) then
-                data.locks[color] = {
-                    target = lock,
-                    prompt = prompt
-                }
+            if color and prompt then
+                data.locks[color] = prompt
             end
         end
     end
@@ -2007,16 +1711,12 @@ local function fScanPuzzleData()
             local itemType = tostring(item:GetAttribute("ItemType") or "")
             local attrColor = normalizeColor(item:GetAttribute("KeyColor"))
             if itemType:lower() == "key" or attrColor or item.Name:lower():find("key", 1, true) then
-                local prompt = findPromptNear(item)
-                local detector = findClickDetectorForInteraction(item, prompt)
-                if prompt or detector then
-                    seenKeys[item] = true
-                    table.insert(data.keys, {
-                        target = item,
-                        color = attrColor or normalizeColor(findKeyColorName(item.Name)),
-                        prompt = prompt
-                    })
-                end
+                seenKeys[item] = true
+                table.insert(data.keys, {
+                    target = item,
+                    color = attrColor or normalizeColor(findKeyColorName(item.Name)),
+                    prompt = findPromptNear(item)
+                })
             end
         end
     end
@@ -2113,31 +1813,22 @@ local function collectKeyEntry(entry, jobKey)
 
     local target = entry and entry.target
     local prompt = (entry and entry.prompt) or findPromptNear(target)
-    if not target then
-        return false
-    end
-
-    local keyPart = getKeyTouchPart(target, prompt)
-    local keyDetector = findClickDetectorForInteraction(target, prompt, keyPart)
-    if not prompt and not keyDetector then
+    if not target or not prompt or not prompt.Parent then
         return false
     end
 
     local color = entry.color
     local initialKeyCount = keyToolCount()
-    local detectorPart = keyDetector and getClickDetectorPart(keyDetector)
-    local keyPos = (detectorPart and detectorPart.Position) or (prompt and fPosOf(prompt)) or fPosOf(target)
+    local keyPos = fPosOf(prompt) or fPosOf(target)
     if not keyPos then
         return false
     end
 
-    if keyDetector then
-        if not fMoveIntoClickDetectorRange(keyDetector, jobKey) then
-            return false
-        end
-    elseif not fMoveTo(keyPos + Vector3.new(0, 1.0, 0), 1.4) then
+    if not fMoveTo(keyPos + Vector3.new(0, 1.0, 0), 1.4) then
         return false
     end
+
+    local keyPart = getKeyTouchPart(target, prompt)
 
     local function isCollected()
         return hasKeyInInventory(color) or keyToolCount() > initialKeyCount
@@ -2156,7 +1847,7 @@ local function collectKeyEntry(entry, jobKey)
             return true
         end
 
-        if prompt and not prompt.Parent then
+        if not prompt.Parent then
             local disappearanceDeadline = os.clock() + KEY_STOP_DURATION
             while KKG.farm == jobKey and os.clock() < disappearanceDeadline do
                 if isCollected() then
@@ -2167,22 +1858,16 @@ local function collectKeyEntry(entry, jobKey)
             return isCollected()
         end
 
-        if keyDetector and keyDetector.Parent then
-            fFireClickDetector(keyDetector, jobKey, prompt)
-        elseif prompt and prompt.Parent then
-            local currentRoot = fRoot()
-            local currentPromptPos = fPosOf(prompt)
-            if currentRoot and currentPromptPos
-                and (currentRoot.Position - (currentPromptPos + Vector3.new(0, 1.0, 0))).Magnitude > 3 then
-                if not fMoveTo(currentPromptPos + Vector3.new(0, 1.0, 0), 1.4) then
-                    return false
-                end
+        local currentRoot = fRoot()
+        local currentPromptPos = fPosOf(prompt)
+        if currentRoot and currentPromptPos
+            and (currentRoot.Position - (currentPromptPos + Vector3.new(0, 1.0, 0))).Magnitude > 3 then
+            if not fMoveTo(currentPromptPos + Vector3.new(0, 1.0, 0), 1.4) then
+                return false
             end
-
-            trigger(target, keyPart, 12)
-        else
-            return isCollected()
         end
+
+        trigger(target, keyPart, 12)
 
         local pickupDeadline = os.clock() + KEY_STOP_DURATION
         while KKG.farm == jobKey and os.clock() < pickupDeadline do
@@ -2200,8 +1885,8 @@ local function collectKeyEntry(entry, jobKey)
             return true
         end
 
-        if (prompt and not prompt.Parent) or (keyDetector and not keyDetector.Parent) then
-            return isCollected()
+        if not prompt.Parent then
+            return false
         end
     end
 
@@ -2232,48 +1917,20 @@ local function fAutoEndingJob(jobKey)
 
         if pickedUp and color then
             local currentData = fScanPuzzleData()
-            local lockEntry = data.locks[color] or currentData.locks[color]
-            local lockTarget = lockEntry and lockEntry.target
-            local lockPrompt = lockEntry and lockEntry.prompt
-            local lockDetector = findClickDetectorForInteraction(lockTarget, lockPrompt)
-            local detectorPart = lockDetector and getClickDetectorPart(lockDetector)
-            local lockPos = (detectorPart and detectorPart.Position) or (lockPrompt and fPosOf(lockPrompt)) or fPosOf(lockTarget)
-
-            if lockPos and (lockPrompt or lockDetector) then
+            local lockPrompt = data.locks[color] or currentData.locks[color]
+            local lockPos = lockPrompt and fPosOf(lockPrompt)
+            if lockPrompt and lockPos then
                 local targetLockPos = lockPos + Vector3.new(0, 1, -2.5)
-
-                if lockDetector then
-                    if not fMoveIntoClickDetectorRange(lockDetector, jobKey) then
-                        continue
-                    end
-                else
-                    fMoveTo(targetLockPos, 1.7)
-                end
-
+                fMoveTo(targetLockPos, 1.7)
                 local prevRem = fGetLocksRemaining()
                 for _ = 1, 4 do
                     if KKG.farm ~= jobKey then return end
-
-                    if lockDetector and lockDetector.Parent then
-                        fFireClickDetector(lockDetector, jobKey, lockPrompt)
-                    elseif lockPrompt and lockPrompt.Parent then
-                        fFirePrompt(lockPrompt)
-                    else
-                        break
-                    end
-
+                    fFirePrompt(lockPrompt)
                     task.wait(0.3)
                     if fGetLocksRemaining() < prevRem then
                         break
                     end
-
-                    if lockDetector and lockDetector.Parent then
-                        if not fMoveIntoClickDetectorRange(lockDetector, jobKey) then
-                            break
-                        end
-                    else
-                        fMoveTo(targetLockPos, 1.4)
-                    end
+                    fMoveTo(targetLockPos, 1.4)
                 end
                 unlocked[color] = true
             end
@@ -2293,18 +1950,14 @@ local function fAutoEndingJob(jobKey)
             local frontDoor = Workspace:FindFirstChild("FrontDoor")
             local keypad = frontDoor and frontDoor:FindFirstChild("Keypad")
             local plate = keypad and keypad:FindFirstChild("Plate")
-            local padPrompt = findPromptNear(keypad)
-            local padDetector = findClickDetectorForInteraction(keypad, padPrompt, plate)
-            local padDetectorPart = padDetector and getClickDetectorPart(padDetector)
-            local platePos = (padDetectorPart and padDetectorPart.Position) or fPosOf(plate) or fPosOf(keypad)
-
-            if padDetector then
-                fFireClickDetector(padDetector, jobKey, padPrompt)
-                task.wait(0.2)
-            elseif platePos and padPrompt then
+            local platePos = fPosOf(plate) or fPosOf(keypad)
+            if platePos then
                 fMoveTo(platePos + Vector3.new(0, 1, -2.5), 1.7)
-                fFirePrompt(padPrompt)
-                task.wait(0.2)
+                local padPrompt = findPromptNear(keypad)
+                if padPrompt then
+                    fFirePrompt(padPrompt)
+                    task.wait(0.2)
+                end
             end
 
             local submit = findSubmitPasscodeRemote()
