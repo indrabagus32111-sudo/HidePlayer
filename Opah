@@ -1531,7 +1531,7 @@ local function firePrompt(pp)
     pcall(function() pp.HoldDuration = 0 end)
     pcall(function() pp.RequiresLineOfSight = false end)
     pcall(function() pp.MaxActivationDistance = math.max(pp.MaxActivationDistance, 30) end)
-    if fireproximityprompt then
+    if type(fireproximityprompt) == "function" then
         pcall(fireproximityprompt, pp)
     else
         pcall(function()
@@ -1553,15 +1553,9 @@ local function fireNearby(radius)
     end
     if type(fireclickdetector) == "function" then
         for _, e in ipairs(r.clicks) do
-            local detector = e.inst
-            local part = e.part
-            if isClickDetectorInRange(detector, part) then
-                local ok = pcall(function()
-                    fireclickdetector(detector)
-                end)
-                if ok then
-                    n = n + 1
-                end
+            if e.inst and e.inst.Parent then
+                pcall(fireclickdetector, e.inst)
+                n = n + 1
             end
         end
     end
@@ -1605,6 +1599,11 @@ local function trigger(obj, part, radius)
 
     local pp = obj:IsA("ProximityPrompt") and obj or obj:FindFirstChildWhichIsA("ProximityPrompt", true)
     if pp then firePrompt(pp) end
+
+    local cd = obj:FindFirstChildWhichIsA("ClickDetector", true)
+    if cd and type(fireclickdetector) == "function" then
+        pcall(fireclickdetector, cd)
+    end
 
     if firetouchinterest and hrp and part then
         pcall(function()
