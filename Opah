@@ -1448,7 +1448,7 @@ local function getHrp()
     return fRoot()
 end
 
-local CLICK_DETECTOR_RADIUS = 0.5
+local CLICK_DETECTOR_RADIUS = 1
 local CLICK_DETECTOR_EPSILON = 0.001
 
 local function isKeyName(name)
