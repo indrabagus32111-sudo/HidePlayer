@@ -167,16 +167,16 @@ if not cutsceneGui or not skipButton then
 return false
 end
 
-local guiEnabled = true  
-local buttonVisible = false  
-pcall(function)  
-    if cutsceneGui:IsA("ScreenGui") then  
-        guiEnabled = cutsceneGui.Enabled  
-    end  
-    if skipButton:IsA("GuiObject") then  
-        buttonVisible = skipButton.Visible  
-    end  
-end)  
+local guiEnabled = true
+local buttonVisible = false
+pcall(function()
+    if cutsceneGui:IsA("ScreenGui") then
+        guiEnabled = cutsceneGui.Enabled
+    end
+    if skipButton:IsA("GuiObject") then
+        buttonVisible = skipButton.Visible
+    end
+end)
 
 return guiEnabled and buttonVisible
 end
@@ -186,14 +186,14 @@ if not CutsceneMonitor.Armed then
 return
 end
 
-local active = isCutsceneActive()  
-if active then  
-    CutsceneMonitor.Seen = true  
-    CutsceneMonitor.LastActive = true  
-    CutsceneMonitor.FinishedAt = nil  
-elseif CutsceneMonitor.Seen and CutsceneMonitor.LastActive then  
-    CutsceneMonitor.LastActive = false  
-    CutsceneMonitor.FinishedAt = os.clock()  
+local active = isCutsceneActive()
+if active then
+    CutsceneMonitor.Seen = true
+    CutsceneMonitor.LastActive = true
+    CutsceneMonitor.FinishedAt = nil
+elseif CutsceneMonitor.Seen and CutsceneMonitor.LastActive then
+    CutsceneMonitor.LastActive = false
+    CutsceneMonitor.FinishedAt = os.clock()
 end
 end
 
@@ -208,41 +208,41 @@ local function waitForCutsceneToFinish(jobKey)
 local startTime = os.clock()
 local startDeadline = startTime + CUTSCENE_START_TIMEOUT
 
-while KKG and KKG.farm == jobKey and not CutsceneMonitor.Seen and os.clock() < startDeadline do  
-    updateCutsceneMonitor()  
-    task.wait(0.05)  
-end  
+while KKG and KKG.farm == jobKey and not CutsceneMonitor.Seen and os.clock() < startDeadline do
+    updateCutsceneMonitor()
+    task.wait(0.05)
+end
 
-if not KKG or KKG.farm ~= jobKey then  
-    return false  
-end  
+if not KKG or KKG.farm ~= jobKey then
+    return false
+end
 
-if not CutsceneMonitor.Seen then  
-    CutsceneMonitor.Armed = false  
-    warn("Cutscene tidak terdeteksi.")  
-    return false  
-end  
+if not CutsceneMonitor.Seen then
+    CutsceneMonitor.Armed = false
+    warn("Cutscene tidak terdeteksi.")
+    return false
+end
 
-local finishDeadline = os.clock() + CUTSCENE_FINISH_TIMEOUT  
-local inactiveSince = nil  
+local finishDeadline = os.clock() + CUTSCENE_FINISH_TIMEOUT
+local inactiveSince = nil
 
-while KKG.farm == jobKey and os.clock() < finishDeadline do  
-    updateCutsceneMonitor()  
+while KKG.farm == jobKey and os.clock() < finishDeadline do
+    updateCutsceneMonitor()
 
-    if not isCutsceneActive() then  
-        inactiveSince = inactiveSince or os.clock()  
-        if os.clock() - inactiveSince >= CUTSCENE_END_STABLE_TIME then  
-            CutsceneMonitor.Armed = false  
-            return true  
-        end  
-    else  
-        inactiveSince = nil  
-    end  
+    if not isCutsceneActive() then
+        inactiveSince = inactiveSince or os.clock()
+        if os.clock() - inactiveSince >= CUTSCENE_END_STABLE_TIME then
+            CutsceneMonitor.Armed = false
+            return true
+        end
+    else
+        inactiveSince = nil
+    end
 
-    task.wait(0.05)  
-end  
+    task.wait(0.05)
+end
 
-CutsceneMonitor.Armed = false  
+CutsceneMonitor.Armed = false
 return false
 end
 
@@ -251,31 +251,31 @@ local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
 local cutsceneGui = playerGui and playerGui:FindFirstChild("CutsceneGui")
 local skipButton = cutsceneGui and cutsceneGui:FindFirstChild("SkipButton", true)
 
-if not skipButton then  
-    return false  
-end  
+if not skipButton then
+    return false
+end
 
-local visible = false  
-local active = false  
+local visible = false
+local active = false
 
-pcall(function()  
-    visible = skipButton.Visible  
-    active = skipButton.Active and skipButton.AutoButtonColor  
-end)  
+pcall(function()
+    visible = skipButton.Visible
+    active = skipButton.Active and skipButton.AutoButtonColor
+end)
 
-if visible and active and typeof(getconnections) == "function" then  
-    local fired = false  
-    local ok = pcall(function()  
-        for _, conn in ipairs(getconnections(skipButton.Activated)) do  
-            pcall(function()  
-                conn:Fire()  
-                fired = true  
-            end)  
-        end  
-    end)  
-    updateCutsceneMonitor()  
-    return ok and fired  
-end  
+if visible and active and typeof(getconnections) == "function" then
+    local fired = false
+    local ok = pcall(function()
+        for _, conn in ipairs(getconnections(skipButton.Activated)) do
+            pcall(function()
+                conn:Fire()
+                fired = true
+            end)
+        end
+    end)
+    updateCutsceneMonitor()
+    return ok and fired
+end
 
 return false
 end
@@ -288,12 +288,12 @@ applyFullbrightFrame()
 applySpeedModifier()
 updateCutsceneMonitor()
 
-if State.AutoSkip then  
-    skipTimer += dt  
-    if skipTimer >= SkipInterval then  
-        skipTimer = 0  
-        pcall(triggerSkipCutscene)  
-    end  
+if State.AutoSkip then
+    skipTimer += dt
+    if skipTimer >= SkipInterval then
+        skipTimer = 0
+        pcall(triggerSkipCutscene)
+    end
 end
 end)
 
@@ -445,91 +445,91 @@ removeEsp(id)
 return
 end
 
-local anchor = getAnchor(object)  
-    if not anchor or not anchor.Parent then  
-        removeEsp(id)  
-        return  
-    end  
+local anchor = getAnchor(object)
+    if not anchor or not anchor.Parent then
+        removeEsp(id)
+        return
+    end
 
-    if anchor:IsA("Attachment") then  
-        local parent = anchor.Parent  
-        if not parent or not parent:IsA("BasePart") then  
-            removeEsp(id)  
-            return  
-        end  
-    elseif not anchor:IsA("BasePart") then  
-        removeEsp(id)  
-        return  
-    end  
+    if anchor:IsA("Attachment") then
+        local parent = anchor.Parent
+        if not parent or not parent:IsA("BasePart") then
+            removeEsp(id)
+            return
+        end
+    elseif not anchor:IsA("BasePart") then
+        removeEsp(id)
+        return
+    end
 
-    local highlightAdornee = getHighlightAdornee(highlightTarget, anchor)  
-    if not highlightAdornee or not highlightAdornee.Parent then  
-        highlightAdornee = anchor  
-    end  
-    if not (highlightAdornee:IsA("Model") or highlightAdornee:IsA("BasePart")) then  
-        highlightAdornee = anchor  
-    end  
+    local highlightAdornee = getHighlightAdornee(highlightTarget, anchor)
+    if not highlightAdornee or not highlightAdornee.Parent then
+        highlightAdornee = anchor
+    end
+    if not (highlightAdornee:IsA("Model") or highlightAdornee:IsA("BasePart")) then
+        highlightAdornee = anchor
+    end
 
-    text = tostring(text or "Unknown Item")  
-    color = typeof(color) == "Color3" and color or Color3.new(1, 1, 1)  
+    text = tostring(text or "Unknown Item")
+    color = typeof(color) == "Color3" and color or Color3.new(1, 1, 1)
 
-    local old = ActiveEsp[id]  
-    if old and old.Anchor == anchor and old.Target == highlightAdornee and old.Billboard and old.Billboard.Parent and old.Highlight and old.Highlight.Parent then  
-        if old.Text ~= text then  
-            old.Text = text  
-            old.Label.Text = text  
-        end  
-        if old.Color ~= color then  
-            old.Color = color  
-            old.Label.TextColor3 = color  
-            old.Highlight.FillColor = color  
-            old.Highlight.OutlineColor = color  
-        end  
-        return  
-    end  
+    local old = ActiveEsp[id]
+    if old and old.Anchor == anchor and old.Target == highlightAdornee and old.Billboard and old.Billboard.Parent and old.Highlight and old.Highlight.Parent then
+        if old.Text ~= text then
+            old.Text = text
+            old.Label.Text = text
+        end
+        if old.Color ~= color then
+            old.Color = color
+            old.Label.TextColor3 = color
+            old.Highlight.FillColor = color
+            old.Highlight.OutlineColor = color
+        end
+        return
+    end
 
-    removeEsp(id)  
+    removeEsp(id)
 
-    local billboard = Instance.new("BillboardGui")  
-    billboard.Name = "ItemESP_Billboard"  
-    billboard.Adornee = anchor  
-    billboard.Size = UDim2.fromOffset(220, 24)  
-    billboard.StudsOffset = Vector3.new(0, 1.8, 0)  
-    billboard.AlwaysOnTop = true  
-    billboard.MaxDistance = 10000  
-    billboard.Parent = EspGui  
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "ItemESP_Billboard"
+    billboard.Adornee = anchor
+    billboard.Size = UDim2.fromOffset(220, 24)
+    billboard.StudsOffset = Vector3.new(0, 1.8, 0)
+    billboard.AlwaysOnTop = true
+    billboard.MaxDistance = 10000
+    billboard.Parent = EspGui
 
-    local label = Instance.new("TextLabel")  
-    label.Name = "ItemName"  
-    label.BackgroundTransparency = 1  
-    label.Size = UDim2.fromScale(1, 1)  
-    label.Font = Enum.Font.GothamBold  
-    label.TextSize = 13  
-    label.TextColor3 = color  
-    label.TextStrokeColor3 = Color3.new(0, 0, 0)  
-    label.TextStrokeTransparency = 0  
-    label.Text = text  
-    label.Parent = billboard  
+    local label = Instance.new("TextLabel")
+    label.Name = "ItemName"
+    label.BackgroundTransparency = 1
+    label.Size = UDim2.fromScale(1, 1)
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 13
+    label.TextColor3 = color
+    label.TextStrokeColor3 = Color3.new(0, 0, 0)
+    label.TextStrokeTransparency = 0
+    label.Text = text
+    label.Parent = billboard
 
-    local highlight = Instance.new("Highlight")  
-    highlight.Name = "ItemESP_Highlight"  
-    highlight.Adornee = highlightAdornee  
-    highlight.FillColor = color  
-    highlight.OutlineColor = color  
-    highlight.FillTransparency = 0.7  
-    highlight.OutlineTransparency = 0  
-    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop  
-    highlight.Parent = EspGui  
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "ItemESP_Highlight"
+    highlight.Adornee = highlightAdornee
+    highlight.FillColor = color
+    highlight.OutlineColor = color
+    highlight.FillTransparency = 0.7
+    highlight.OutlineTransparency = 0
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Parent = EspGui
 
-    ActiveEsp[id] = {  
-        Billboard = billboard,  
-        Label = label,  
-        Highlight = highlight,  
-        Anchor = anchor,  
-        Target = highlightAdornee,  
-        Text = text,  
-        Color = color  
-    }  
+    ActiveEsp[id] = {
+        Billboard = billboard,
+        Label = label,
+        Highlight = highlight,
+        Anchor = anchor,
+        Target = highlightAdornee,
+        Text = text,
+        Color = color
+    }
 end)
 end
 
@@ -574,57 +574,57 @@ local ok, col, cname = pcall(function()
 local model = prompt:FindFirstAncestorOfClass("Model")
 local part = prompt.Parent and (prompt.Parent:IsA("BasePart") and prompt.Parent or prompt:FindFirstAncestorWhichIsA("BasePart"))
 
-local attrColor = prompt:GetAttribute("KeyColor")  
-        or (part and part:GetAttribute("KeyColor"))  
-        or (model and model:GetAttribute("KeyColor"))  
+local attrColor = prompt:GetAttribute("KeyColor")
+        or (part and part:GetAttribute("KeyColor"))
+        or (model and model:GetAttribute("KeyColor"))
 
-    local colorName = findKeyColorName(attrColor)  
-        or findKeyColorName(prompt.ObjectText)  
-        or findKeyColorName(prompt.ActionText)  
-        or findKeyColorName(part and part.Name)  
-        or findKeyColorName(model and model.Name)  
+    local colorName = findKeyColorName(attrColor)
+        or findKeyColorName(prompt.ObjectText)
+        or findKeyColorName(prompt.ActionText)
+        or findKeyColorName(part and part.Name)
+        or findKeyColorName(model and model.Name)
 
-    local current = prompt.Parent  
-    while current and current ~= Workspace and not colorName do  
-        colorName = findKeyColorName(current:GetAttribute("KeyColor")) or findKeyColorName(current.Name)  
-        current = current.Parent  
-    end  
+    local current = prompt.Parent
+    while current and current ~= Workspace and not colorName do
+        colorName = findKeyColorName(current:GetAttribute("KeyColor")) or findKeyColorName(current.Name)
+        current = current.Parent
+    end
 
-    if colorName and KeyColors[colorName] then  
-        return KeyColors[colorName], colorName  
-    end  
+    if colorName and KeyColors[colorName] then
+        return KeyColors[colorName], colorName
+    end
 
-    local root = model or part  
-    local closestColor  
-    local closestDifference = math.huge  
-    if root then  
-        for _, descendant in ipairs(root:GetDescendants()) do  
-            if descendant:IsA("BasePart") then  
-                local partColor = descendant.Color  
-                for name, keyColor in pairs(KeyColors) do  
-                    local difference =  
-                        math.abs(partColor.R - keyColor.R) +  
-                        math.abs(partColor.G - keyColor.G) +  
-                        math.abs(partColor.B - keyColor.B)  
-                    if difference < closestDifference then  
-                        closestDifference = difference  
-                        closestColor = name  
-                    end  
-                end  
-            end  
-        end  
-    end  
+    local root = model or part
+    local closestColor
+    local closestDifference = math.huge
+    if root then
+        for _, descendant in ipairs(root:GetDescendants()) do
+            if descendant:IsA("BasePart") then
+                local partColor = descendant.Color
+                for name, keyColor in pairs(KeyColors) do
+                    local difference =
+                        math.abs(partColor.R - keyColor.R) +
+                        math.abs(partColor.G - keyColor.G) +
+                        math.abs(partColor.B - keyColor.B)
+                    if difference < closestDifference then
+                        closestDifference = difference
+                        closestColor = name
+                    end
+                end
+            end
+        end
+    end
 
-    if closestColor and closestDifference < 0.9 and KeyColors[closestColor] then  
-        return KeyColors[closestColor], closestColor  
-    end  
+    if closestColor and closestDifference < 0.9 and KeyColors[closestColor] then
+        return KeyColors[closestColor], closestColor
+    end
 
-    return defaultColor, colorName  
-end)  
+    return defaultColor, colorName
+end)
 
-if ok and col then  
-    return col, cname  
-end  
+if ok and col then
+    return col, cname
+end
 return defaultColor, nil
 end
 
@@ -709,48 +709,48 @@ local namedText = nil
 local namedValue = nil
 local fallbackText = nil
 
-for d in pairs(Index.passText) do  
-        if d and d.Parent then  
-            if d:IsA("TextLabel") or d:IsA("TextBox") then  
-                local t = isPureDigitText(d.Text)  
-                if t then  
-                    if nameHasPassWord(d) then  
-                        namedText = namedText or t  
-                    elseif not fallbackText and (d:FindFirstAncestorWhichIsA("SurfaceGui") or d:FindFirstAncestorWhichIsA("BillboardGui")) then  
-                        fallbackText = t  
-                    end  
-                end  
-            elseif d:IsA("ValueBase") and nameHasPassWord(d) then  
-                local t = isPureDigitText(d.Value)  
-                if t then  
-                    namedValue = namedValue or t  
-                end  
-            end  
-        end  
-    end  
+for d in pairs(Index.passText) do
+        if d and d.Parent then
+            if d:IsA("TextLabel") or d:IsA("TextBox") then
+                local t = isPureDigitText(d.Text)
+                if t then
+                    if nameHasPassWord(d) then
+                        namedText = namedText or t
+                    elseif not fallbackText and (d:FindFirstAncestorWhichIsA("SurfaceGui") or d:FindFirstAncestorWhichIsA("BillboardGui")) then
+                        fallbackText = t
+                    end
+                end
+            elseif d:IsA("ValueBase") and nameHasPassWord(d) then
+                local t = isPureDigitText(d.Value)
+                if t then
+                    namedValue = namedValue or t
+                end
+            end
+        end
+    end
 
-    if namedText then  
-        return namedText  
-    end  
-    if namedValue then  
-        return namedValue  
-    end  
+    if namedText then
+        return namedText
+    end
+    if namedValue then
+        return namedValue
+    end
 
-    local puzzleItems = Workspace:FindFirstChild("PuzzleItems")  
-    local note = puzzleItems and puzzleItems:FindFirstChild("PasscodeNote")  
-    if note then  
-        for _, desc in ipairs(note:GetDescendants()) do  
-            if desc:IsA("TextLabel") or desc:IsA("TextBox") then  
-                local t = isPureDigitText(desc.Text)  
-                if t then  
-                    return t  
-                end  
-            end  
-        end  
-    end  
+    local puzzleItems = Workspace:FindFirstChild("PuzzleItems")
+    local note = puzzleItems and puzzleItems:FindFirstChild("PasscodeNote")
+    if note then
+        for _, desc in ipairs(note:GetDescendants()) do
+            if desc:IsA("TextLabel") or desc:IsA("TextBox") then
+                local t = isPureDigitText(desc.Text)
+                if t then
+                    return t
+                end
+            end
+        end
+    end
 
-    return fallbackText  
-end)  
+    return fallbackText
+end)
 return ok and found or nil
 end
 
@@ -779,54 +779,54 @@ local model = object:FindFirstAncestorOfClass("Model")
 local modelName = model and cleanText(model.Name) or ""
 local lower = objectText:lower()
 
-if lower:find("keypad", 1, true)  
-            or actionText:lower():find("keypad", 1, true)  
-            or parentName:lower():find("keypad", 1, true)  
-            or modelName:lower():find("keypad", 1, true) then  
-            Tracked.Keypad = object  
-        elseif lower:find("key", 1, true)  
-            or actionText:lower():find("key", 1, true)  
-            or parentName:lower():find("key", 1, true)  
-            or modelName:lower():find("key", 1, true)  
-            or (model and model:GetAttribute("ItemType") == "Key")  
-            or (model and model:GetAttribute("KeyColor") ~= nil) then  
-            addUnique(Tracked.Keys, object)  
-        elseif lower:find("passcode", 1, true)  
-            or objectText == "Passcode Note"  
-            or modelName:lower():find("passcode", 1, true)  
-            or parentName:lower():find("passcode", 1, true) then  
-            Tracked.Note = object  
-        elseif lower:find("padlock", 1, true)  
-            or actionText:find("Padlock", 1, true)  
-            or lower:find("lock", 1, true)  
-            or parentName:lower():find("lock", 1, true)  
-            or modelName:lower():find("lock", 1, true) then  
-            addUnique(Tracked.Locks, object)  
-        elseif lower:find("pelita", 1, true) then  
-            addUnique(Tracked.Lamps, object)  
-        elseif objectText == "Music Box" or (actionText == "Listen" and object:FindFirstAncestor("KotakMuzik")) then  
-            Tracked.MusicBox = object  
-        elseif objectText == "Old Photo" then  
-            Tracked.Photo = object  
-        end  
-    elseif object:IsA("BasePart") or object:IsA("Model") then  
-        local parent = object.Parent  
-        if parent and parent.Name == "HidingWardrobes" then  
-            local part = object:IsA("Model")  
-                and (object.PrimaryPart or object:FindFirstChildWhichIsA("BasePart", true))  
-                or object  
-            if part then  
-                table.insert(Tracked.Wardrobes, { Part = part, Model = object })  
-            end  
-        elseif parent and parent.Name == "FlipFlops" then  
-            local part = object:IsA("Model")  
-                and (object.PrimaryPart or object:FindFirstChildWhichIsA("BasePart", true))  
-                or object  
-            if part then  
-                table.insert(Tracked.FlipFlops, { Part = part, Model = object })  
-            end  
-        end  
-    end  
+if lower:find("keypad", 1, true)
+            or actionText:lower():find("keypad", 1, true)
+            or parentName:lower():find("keypad", 1, true)
+            or modelName:lower():find("keypad", 1, true) then
+            Tracked.Keypad = object
+        elseif lower:find("key", 1, true)
+            or actionText:lower():find("key", 1, true)
+            or parentName:lower():find("key", 1, true)
+            or modelName:lower():find("key", 1, true)
+            or (model and model:GetAttribute("ItemType") == "Key")
+            or (model and model:GetAttribute("KeyColor") ~= nil) then
+            addUnique(Tracked.Keys, object)
+        elseif lower:find("passcode", 1, true)
+            or objectText == "Passcode Note"
+            or modelName:lower():find("passcode", 1, true)
+            or parentName:lower():find("passcode", 1, true) then
+            Tracked.Note = object
+        elseif lower:find("padlock", 1, true)
+            or actionText:find("Padlock", 1, true)
+            or lower:find("lock", 1, true)
+            or parentName:lower():find("lock", 1, true)
+            or modelName:lower():find("lock", 1, true) then
+            addUnique(Tracked.Locks, object)
+        elseif lower:find("pelita", 1, true) then
+            addUnique(Tracked.Lamps, object)
+        elseif objectText == "Music Box" or (actionText == "Listen" and object:FindFirstAncestor("KotakMuzik")) then
+            Tracked.MusicBox = object
+        elseif objectText == "Old Photo" then
+            Tracked.Photo = object
+        end
+    elseif object:IsA("BasePart") or object:IsA("Model") then
+        local parent = object.Parent
+        if parent and parent.Name == "HidingWardrobes" then
+            local part = object:IsA("Model")
+                and (object.PrimaryPart or object:FindFirstChildWhichIsA("BasePart", true))
+                or object
+            if part then
+                table.insert(Tracked.Wardrobes, { Part = part, Model = object })
+            end
+        elseif parent and parent.Name == "FlipFlops" then
+            local part = object:IsA("Model")
+                and (object.PrimaryPart or object:FindFirstChildWhichIsA("BasePart", true))
+                or object
+            if part then
+                table.insert(Tracked.FlipFlops, { Part = part, Model = object })
+            end
+        end
+    end
 end)
 end
 
@@ -908,47 +908,47 @@ if not remotes then
 return
 end
 
-local puzzleShared = remotes:FindFirstChild("PuzzleShared")  
-local puzzleRemote = puzzleShared and puzzleShared:FindFirstChild("PuzzleRemote")  
-if puzzleRemote and puzzleRemote:IsA("RemoteEvent") then  
-    puzzleRemote.OnClientEvent:Connect(function(action, data)  
-        pcall(function()  
-            if action == "Passcode" and data ~= nil then  
-                local digits = tostring(data):gsub("%D", "")  
-                if digits ~= "" then  
-                    RecordedPasscode = digits  
-                    PasscodeFromRemote = true  
-                    updatePasscodeDisplay()  
-                end  
-            elseif action == "Notify" and type(data) == "string" then  
-                if data:find("^Next") then  
-                    NextKeyName = data:match("%s+(%a+)")  
-                elseif data:find(" lit the ", 1, true) then  
-                    local code = data:match("^Pelita%s+[\128-\255]+%s+(%S+)")  
-                    if code then  
-                        LitLamps[code] = true  
-                    end  
-                end  
-            end  
-        end)  
-    end)  
-end  
+local puzzleShared = remotes:FindFirstChild("PuzzleShared")
+local puzzleRemote = puzzleShared and puzzleShared:FindFirstChild("PuzzleRemote")
+if puzzleRemote and puzzleRemote:IsA("RemoteEvent") then
+    puzzleRemote.OnClientEvent:Connect(function(action, data)
+        pcall(function()
+            if action == "Passcode" and data ~= nil then
+                local digits = tostring(data):gsub("%D", "")
+                if digits ~= "" then
+                    RecordedPasscode = digits
+                    PasscodeFromRemote = true
+                    updatePasscodeDisplay()
+                end
+            elseif action == "Notify" and type(data) == "string" then
+                if data:find("^Next") then
+                    NextKeyName = data:match("%s+(%a+)")
+                elseif data:find(" lit the ", 1, true) then
+                    local code = data:match("^Pelita%s+[\128-\255]+%s+(%S+)")
+                    if code then
+                        LitLamps[code] = true
+                    end
+                end
+            end
+        end)
+    end)
+end
 
-local secretShared = remotes:FindFirstChild("SecretShared")  
-local secretRemote = secretShared and secretShared:FindFirstChild("SecretRemote")  
-if secretRemote and secretRemote:IsA("RemoteEvent") then  
-    secretRemote.OnClientEvent:Connect(function(action, data)  
-        pcall(function()  
-            if action == "Held" and data then  
-                local digits = tostring(data):gsub("%D", "")  
-                if digits ~= "" then  
-                    RecordedPasscode = digits  
-                    PasscodeFromRemote = true  
-                    updatePasscodeDisplay()  
-                end  
-            end  
-        end)  
-    end)  
+local secretShared = remotes:FindFirstChild("SecretShared")
+local secretRemote = secretShared and secretShared:FindFirstChild("SecretRemote")
+if secretRemote and secretRemote:IsA("RemoteEvent") then
+    secretRemote.OnClientEvent:Connect(function(action, data)
+        pcall(function()
+            if action == "Held" and data then
+                local digits = tostring(data):gsub("%D", "")
+                if digits ~= "" then
+                    RecordedPasscode = digits
+                    PasscodeFromRemote = true
+                    updatePasscodeDisplay()
+                end
+            end
+        end)
+    end)
 end
 end)
 
@@ -956,237 +956,237 @@ task.spawn(function()
 while Running do
 local used = {}
 
-if State.EspKey then  
-        for _, prompt in ipairs(Tracked.Keys) do  
-            if prompt and prompt.Parent then  
-                local position = getPosition(prompt)  
-                if position then  
-                    local name = getDisplayName(prompt, "Key")  
-                    local color, colorName = getKeyColor(prompt)  
-                    if not colorName then  
-                        colorName = name:match("^(%a+)")  
-                    end  
-                    local label = name .. " [" .. getDistance(position) .. "m]"  
-                    if NextKeyName and colorName and colorName:lower() == NextKeyName:lower() then  
-                        label = label .. " NEXT"  
-                        color = Color3.fromRGB(255, 40, 120)  
-                    end  
-                    used[prompt] = true  
-                    updateEsp(prompt, prompt, prompt:FindFirstAncestorOfClass("Model"), label, color)  
-                end  
-            end  
-        end  
-    end  
+if State.EspKey then
+        for _, prompt in ipairs(Tracked.Keys) do
+            if prompt and prompt.Parent then
+                local position = getPosition(prompt)
+                if position then
+                    local name = getDisplayName(prompt, "Key")
+                    local color, colorName = getKeyColor(prompt)
+                    if not colorName then
+                        colorName = name:match("^(%a+)")
+                    end
+                    local label = name .. " [" .. getDistance(position) .. "m]"
+                    if NextKeyName and colorName and colorName:lower() == NextKeyName:lower() then
+                        label = label .. " NEXT"
+                        color = Color3.fromRGB(255, 40, 120)
+                    end
+                    used[prompt] = true
+                    updateEsp(prompt, prompt, prompt:FindFirstAncestorOfClass("Model"), label, color)
+                end
+            end
+        end
+    end
 
-    if State.EspNote and Tracked.Note and Tracked.Note.Parent then  
-        local prompt = Tracked.Note  
-        local position = getPosition(prompt)  
-        if position then  
-            local passCode = RecordedPasscode or findPasscode()  
-            local noteLabel = passCode  
-                and ("Passcode Note [" .. tostring(passCode) .. "] [" .. getDistance(position) .. "m]")  
-                or ("Passcode Note [" .. getDistance(position) .. "m]")  
-            used.Note = true  
-            updateEsp(  
-                "Note",  
-                prompt,  
-                prompt:FindFirstAncestorOfClass("Model"),  
-                noteLabel,  
-                Color3.fromRGB(255, 40, 160)  
-            )  
-        end  
-    end  
+    if State.EspNote and Tracked.Note and Tracked.Note.Parent then
+        local prompt = Tracked.Note
+        local position = getPosition(prompt)
+        if position then
+            local passCode = RecordedPasscode or findPasscode()
+            local noteLabel = passCode
+                and ("Passcode Note [" .. tostring(passCode) .. "] [" .. getDistance(position) .. "m]")
+                or ("Passcode Note [" .. getDistance(position) .. "m]")
+            used.Note = true
+            updateEsp(
+                "Note",
+                prompt,
+                prompt:FindFirstAncestorOfClass("Model"),
+                noteLabel,
+                Color3.fromRGB(255, 40, 160)
+            )
+        end
+    end
 
-    if State.EspKeypad and Tracked.Keypad and Tracked.Keypad.Parent then  
-        local prompt = Tracked.Keypad  
-        local position = getPosition(prompt)  
-        if position then  
-            used.Keypad = true  
-            updateEsp(  
-                "Keypad",  
-                prompt,  
-                prompt:FindFirstAncestorOfClass("Model"),  
-                "Keypad [" .. getDistance(position) .. "m]",  
-                Color3.fromRGB(255, 235, 70)  
-            )  
-        end  
-    end  
+    if State.EspKeypad and Tracked.Keypad and Tracked.Keypad.Parent then
+        local prompt = Tracked.Keypad
+        local position = getPosition(prompt)
+        if position then
+            used.Keypad = true
+            updateEsp(
+                "Keypad",
+                prompt,
+                prompt:FindFirstAncestorOfClass("Model"),
+                "Keypad [" .. getDistance(position) .. "m]",
+                Color3.fromRGB(255, 235, 70)
+            )
+        end
+    end
 
-    if State.EspPadlock then  
-        for _, prompt in ipairs(Tracked.Locks) do  
-            if prompt and prompt.Parent then  
-                local position = getPosition(prompt)  
-                if position then  
-                    used[prompt] = true  
-                    updateEsp(  
-                        prompt,  
-                        prompt,  
-                        prompt:FindFirstAncestorOfClass("Model"),  
-                        getDisplayName(prompt, "Padlock") .. " [" .. getDistance(position) .. "m]",  
-                        getPadlockColor(prompt)  
-                    )  
-                end  
-            end  
-        end  
-    end  
+    if State.EspPadlock then
+        for _, prompt in ipairs(Tracked.Locks) do
+            if prompt and prompt.Parent then
+                local position = getPosition(prompt)
+                if position then
+                    used[prompt] = true
+                    updateEsp(
+                        prompt,
+                        prompt,
+                        prompt:FindFirstAncestorOfClass("Model"),
+                        getDisplayName(prompt, "Padlock") .. " [" .. getDistance(position) .. "m]",
+                        getPadlockColor(prompt)
+                    )
+                end
+            end
+        end
+    end
 
-    if State.EspFlipFlop then  
-        local list = {}  
-        for _, item in ipairs(Tracked.FlipFlops) do  
-            if item.Part and item.Part.Parent then  
-                local position = getPosition(item.Part)  
-                if position then  
-                    table.insert(list, {  
-                        Part = item.Part,  
-                        Model = item.Model,  
-                        Distance = getDistance(position)  
-                    })  
-                end  
-            end  
-        end  
-        table.sort(list, function(a, b)  
-            return a.Distance < b.Distance  
-        end)  
-        for index = 1, math.min(3, #list) do  
-            local item = list[index]  
-            used[item.Part] = true  
-            updateEsp(  
-                item.Part,  
-                item.Part,  
-                item.Model,  
-                "Flip Flop [" .. item.Distance .. "m]",  
-                Color3.fromRGB(100, 220, 255)  
-            )  
-        end  
-    end  
+    if State.EspFlipFlop then
+        local list = {}
+        for _, item in ipairs(Tracked.FlipFlops) do
+            if item.Part and item.Part.Parent then
+                local position = getPosition(item.Part)
+                if position then
+                    table.insert(list, {
+                        Part = item.Part,
+                        Model = item.Model,
+                        Distance = getDistance(position)
+                    })
+                end
+            end
+        end
+        table.sort(list, function(a, b)
+            return a.Distance < b.Distance
+        end)
+        for index = 1, math.min(3, #list) do
+            local item = list[index]
+            used[item.Part] = true
+            updateEsp(
+                item.Part,
+                item.Part,
+                item.Model,
+                "Flip Flop [" .. item.Distance .. "m]",
+                Color3.fromRGB(100, 220, 255)
+            )
+        end
+    end
 
-    if State.EspWardNear then  
-        local nearest  
-        local nearestDistance  
-        for _, item in ipairs(Tracked.Wardrobes) do  
-            if item.Part and item.Part.Parent then  
-                local position = getPosition(item.Part)  
-                if position then  
-                    local distance = getDistance(position)  
-                    if not nearestDistance or distance < nearestDistance then  
-                        nearest = item  
-                        nearestDistance = distance  
-                    end  
-                end  
-            end  
-        end  
-        if nearest then  
-            used.WardrobeNearest = true  
-            updateEsp(  
-                "WardrobeNearest",  
-                nearest.Part,  
-                nearest.Model,  
-                "Nearest Wardrobe [" .. nearestDistance .. "m]",  
-                Color3.fromRGB(60, 255, 60)  
-            )  
-        end  
-    end  
+    if State.EspWardNear then
+        local nearest
+        local nearestDistance
+        for _, item in ipairs(Tracked.Wardrobes) do
+            if item.Part and item.Part.Parent then
+                local position = getPosition(item.Part)
+                if position then
+                    local distance = getDistance(position)
+                    if not nearestDistance or distance < nearestDistance then
+                        nearest = item
+                        nearestDistance = distance
+                    end
+                end
+            end
+        end
+        if nearest then
+            used.WardrobeNearest = true
+            updateEsp(
+                "WardrobeNearest",
+                nearest.Part,
+                nearest.Model,
+                "Nearest Wardrobe [" .. nearestDistance .. "m]",
+                Color3.fromRGB(60, 255, 60)
+            )
+        end
+    end
 
-    if State.EspLamp then  
-        for _, prompt in ipairs(Tracked.Lamps) do  
-            if prompt and prompt.Parent then  
-                local position = getPosition(prompt)  
-                if position then  
-                    local name = getDisplayName(prompt, "Lamp")  
-                    local label = name .. " [" .. getDistance(position) .. "m]"  
-                    local color = Color3.fromRGB(255, 235, 70)  
-                    local lit = false  
-                    for code in pairs(LitLamps) do  
-                        if name:find(code, 1, true) then  
-                            lit = true  
-                            break  
-                        end  
-                    end  
-                    if lit then  
-                        label = label .. " LIT"  
-                        color = Color3.fromRGB(60, 255, 60)  
-                    end  
-                    used[prompt] = true  
-                    updateEsp(prompt, prompt, prompt:FindFirstAncestorOfClass("Model"), label, color)  
-                end  
-            end  
-        end  
+    if State.EspLamp then
+        for _, prompt in ipairs(Tracked.Lamps) do
+            if prompt and prompt.Parent then
+                local position = getPosition(prompt)
+                if position then
+                    local name = getDisplayName(prompt, "Lamp")
+                    local label = name .. " [" .. getDistance(position) .. "m]"
+                    local color = Color3.fromRGB(255, 235, 70)
+                    local lit = false
+                    for code in pairs(LitLamps) do
+                        if name:find(code, 1, true) then
+                            lit = true
+                            break
+                        end
+                    end
+                    if lit then
+                        label = label .. " LIT"
+                        color = Color3.fromRGB(60, 255, 60)
+                    end
+                    used[prompt] = true
+                    updateEsp(prompt, prompt, prompt:FindFirstAncestorOfClass("Model"), label, color)
+                end
+            end
+        end
 
-        if Tracked.MusicBox and Tracked.MusicBox.Parent then  
-            local object = Tracked.MusicBox  
-            local position = getPosition(object)  
-            if position then  
-                used.MusicBox = true  
-                updateEsp(  
-                    "MusicBox",  
-                    object,  
-                    object:FindFirstAncestorOfClass("Model"),  
-                    "Music Box [" .. getDistance(position) .. "m]",  
-                    Color3.fromRGB(255, 255, 255)  
-                )  
-            end  
-        end  
+        if Tracked.MusicBox and Tracked.MusicBox.Parent then
+            local object = Tracked.MusicBox
+            local position = getPosition(object)
+            if position then
+                used.MusicBox = true
+                updateEsp(
+                    "MusicBox",
+                    object,
+                    object:FindFirstAncestorOfClass("Model"),
+                    "Music Box [" .. getDistance(position) .. "m]",
+                    Color3.fromRGB(255, 255, 255)
+                )
+            end
+        end
 
-        if Tracked.Photo and Tracked.Photo.Parent then  
-            local object = Tracked.Photo  
-            local position = getPosition(object)  
-            if position then  
-                used.Photo = true  
-                updateEsp(  
-                    "Photo",  
-                    object,  
-                    object:FindFirstAncestorOfClass("Model"),  
-                    "Old Photo [" .. getDistance(position) .. "m]",  
-                    Color3.fromRGB(255, 190, 120)  
-                )  
-            end  
-        end  
-    end  
+        if Tracked.Photo and Tracked.Photo.Parent then
+            local object = Tracked.Photo
+            local position = getPosition(object)
+            if position then
+                used.Photo = true
+                updateEsp(
+                    "Photo",
+                    object,
+                    object:FindFirstAncestorOfClass("Model"),
+                    "Old Photo [" .. getDistance(position) .. "m]",
+                    Color3.fromRGB(255, 190, 120)
+                )
+            end
+        end
+    end
 
-    if State.EspOpah then  
-        local opah = Workspace:FindFirstChild("Opah")  
-        local root = opah and (  
-            opah:FindFirstChild("HumanoidRootPart")  
-            or opah:FindFirstChildWhichIsA("BasePart", true)  
-        )  
-        if root then  
-            used.Opah = true  
-            updateEsp(  
-                "Opah",  
-                root,  
-                opah,  
-                "OPAH [" .. getDistance(root.Position) .. "m]",  
-                Color3.fromRGB(255, 40, 40)  
-            )  
-        end  
-    end  
+    if State.EspOpah then
+        local opah = Workspace:FindFirstChild("Opah")
+        local root = opah and (
+            opah:FindFirstChild("HumanoidRootPart")
+            or opah:FindFirstChildWhichIsA("BasePart", true)
+        )
+        if root then
+            used.Opah = true
+            updateEsp(
+                "Opah",
+                root,
+                opah,
+                "OPAH [" .. getDistance(root.Position) .. "m]",
+                Color3.fromRGB(255, 40, 40)
+            )
+        end
+    end
 
-    if State.EspPlayer then  
-        for _, player in ipairs(Players:GetPlayers()) do  
-            if player ~= LocalPlayer then  
-                local character = player.Character  
-                local root = character and character:FindFirstChild("HumanoidRootPart")  
-                if root then  
-                    used[player] = true  
-                    updateEsp(  
-                        player,  
-                        root,  
-                        character,  
-                        player.Name .. " [" .. getDistance(root.Position) .. "m]",  
-                        Color3.fromRGB(70, 255, 90)  
-                    )  
-                end  
-            end  
-        end  
-    end  
+    if State.EspPlayer then
+        for _, player in ipairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer then
+                local character = player.Character
+                local root = character and character:FindFirstChild("HumanoidRootPart")
+                if root then
+                    used[player] = true
+                    updateEsp(
+                        player,
+                        root,
+                        character,
+                        player.Name .. " [" .. getDistance(root.Position) .. "m]",
+                        Color3.fromRGB(70, 255, 90)
+                    )
+                end
+            end
+        end
+    end
 
-    for id in pairs(ActiveEsp) do  
-        if not used[id] then  
-            removeEsp(id)  
-        end  
-    end  
+    for id in pairs(ActiveEsp) do
+        if not used[id] then
+            removeEsp(id)
+        end
+    end
 
-    task.wait(math.clamp(tonumber(State.UpdateDelay) or 0.5, 0.1, 5))  
+    task.wait(math.clamp(tonumber(State.UpdateDelay) or 0.5, 0.1, 5))
 end
 end)
 
@@ -1400,24 +1400,23 @@ local id = KKG.moveId
 local root = fRoot()
 if not root then return false end
 
-local dist = (targetPos - root.Position).Magnitude  
-local limit = math.max(dist / math.max(KKG.moveSpeed, 1) * 2.5 + 4, 5)  
-local t0 = os.clock()  
+local dist = (targetPos - root.Position).Magnitude
+local limit = math.max(dist / math.max(KKG.moveSpeed, 1) * 2.5 + 4, 5)
+local t0 = os.clock()
 
-while KKG.farm and KKG.moveId == id and (os.clock() - t0) < limit do  
-    root = fRoot()  
-    if not root then return false end  
-    local diff = targetPos - root.Position  
-    local mag = diff.Magnitude  
-    if mag <= (reachDist or 1.35) then  
-        root.AssemblyLinearVelocity = Vector3.zero  
-        return true  
-    end  
-    local dt = math.min(RunService.Heartbeat:Wait(), KKG.moveStep)  
-    root.AssemblyLinearVelocity = Vector3.zero  
-    local stepDist = math.min(mag, KKG.moveSpeed * dt)  
-    root.CFrame = CFrame.new(root.Position + diff.Unit * stepDist) * (root.CFrame - root.CFrame.Position)  
-end  
+while KKG.farm and KKG.moveId == id and (os.clock() - t0) < limit do
+    root = fRoot()
+    if not root then return false end
+    local diff = targetPos - root.Position
+    local mag = diff.Magnitude
+    if mag <= (reachDist or 1.35) then
+        root.AssemblyLinearVelocity = Vector3.zero
+        return true
+    end
+    local dt = math.min(RunService.Heartbeat:Wait(), KKG.moveStep)
+    root.AssemblyLinearVelocity = Vector3.zero
+    root.CFrame = CFrame.new(root.Position + diff.Unit * stepDist) * (root.CFrame - root.CFrame.Position)
+end
 return false
 end
 
@@ -1432,13 +1431,13 @@ prompt.MaxActivationDistance = 30
 end
 end)
 
-local fired = false  
-pcall(function()  
-    if type(fireproximityprompt) == "function" then  
-        fireproximityprompt(prompt)  
-        fired = true  
-    end  
-end)  
+local fired = false
+pcall(function()
+    if type(fireproximityprompt) == "function" then
+        fireproximityprompt(prompt)
+        fired = true
+    end
+end)
 return fired
 end
 
@@ -1460,14 +1459,14 @@ if not detector or not detector.Parent then
 return nil
 end
 
-local parent = detector.Parent  
-if parent:IsA("BasePart") then  
-    return parent  
-end  
+local parent = detector.Parent
+if parent:IsA("BasePart") then
+    return parent
+end
 
-if parent:IsA("Model") then  
-    return parent.PrimaryPart or parent:FindFirstChildWhichIsA("BasePart", true)  
-end  
+if parent:IsA("Model") then
+    return parent.PrimaryPart or parent:FindFirstChildWhichIsA("BasePart", true)
+end
 
 return parent:FindFirstAncestorWhichIsA("BasePart")
 end
@@ -1477,22 +1476,22 @@ if not detector or not detector:IsA("ClickDetector") then
 return
 end
 
-pcall(function()  
-    detector.MaxActivationDistance = CLICK_DETECTOR_RADIUS  
-end)  
+pcall(function()
+    detector.MaxActivationDistance = CLICK_DETECTOR_RADIUS
+end)
 
-if clampedClickDetectors[detector] then  
-    return  
-end  
+if clampedClickDetectors[detector] then
+    return
+end
 
-clampedClickDetectors[detector] = true  
+clampedClickDetectors[detector] = true
 
-pcall(function()  
-    detector:GetPropertyChangedSignal("MaxActivationDistance"):Connect(function()  
-        pcall(function()  
-            detector.MaxActivationDistance = CLICK_DETECTOR_RADIUS  
-        end)  
-    end)  
+pcall(function()
+    detector:GetPropertyChangedSignal("MaxActivationDistance"):Connect(function()
+        pcall(function()
+            detector.MaxActivationDistance = CLICK_DETECTOR_RADIUS
+        end)
+    end)
 end)
 end
 
@@ -1501,17 +1500,17 @@ if not detector or not detector.Parent or not part or not part.Parent then
 return false
 end
 
-local hrp = getHrp()  
-if not hrp or not hrp.Parent then  
-    return false  
-end  
+local hrp = getHrp()
+if not hrp or not hrp.Parent then
+    return false
+end
 
-clampClickDetectorDistance(detector)  
+clampClickDetectorDistance(detector)
 
-local distance = (hrp.Position - part.Position).Magnitude  
-if distance > CLICK_DETECTOR_RADIUS then  
-    return false  
-end  
+local distance = (hrp.Position - part.Position).Magnitude
+if distance > CLICK_DETECTOR_RADIUS then
+    return false
+end
 
 return true
 end
@@ -1535,27 +1534,27 @@ if not hrp then
 return result
 end
 
-local promptRadius = math.max(tonumber(radius) or 12, 0)  
+local promptRadius = math.max(tonumber(radius) or 12, 0)
 
-for _, inst in ipairs(Workspace:GetDescendants()) do  
-    if inst:IsA("ProximityPrompt") then  
-        local part = inst.Parent  
-        if part and not part:IsA("BasePart") then  
-            part = inst:FindFirstAncestorWhichIsA("BasePart")  
-        end  
+for _, inst in ipairs(Workspace:GetDescendants()) do
+    if inst:IsA("ProximityPrompt") then
+        local part = inst.Parent
+        if part and not part:IsA("BasePart") then
+            part = inst:FindFirstAncestorWhichIsA("BasePart")
+        end
 
-        if part and (part.Position - hrp.Position).Magnitude <= promptRadius then  
-            table.insert(result.prompts, {inst = inst})  
-        end  
-    elseif inst:IsA("ClickDetector") then  
-        local part = getClickDetectorPart(inst)  
-        clampClickDetectorDistance(inst)  
+        if part and (part.Position - hrp.Position).Magnitude <= promptRadius then
+            table.insert(result.prompts, {inst = inst})
+        end
+    elseif inst:IsA("ClickDetector") then
+        local part = getClickDetectorPart(inst)
+        clampClickDetectorDistance(inst)
 
-        if part and isClickDetectorInRange(inst, part) then  
-            table.insert(result.clicks, {inst = inst, part = part})  
-        end  
-    end  
-end  
+        if part and isClickDetectorInRange(inst, part) then
+            table.insert(result.clicks, {inst = inst, part = part})
+        end
+    end
+end
 
 return result
 end
@@ -1565,26 +1564,26 @@ if not pp or not pp.Parent then
 return
 end
 
-pcall(function()  
-    pp.HoldDuration = 0  
-end)  
+pcall(function()
+    pp.HoldDuration = 0
+end)
 
-pcall(function()  
-    pp.RequiresLineOfSight = false  
-end)  
+pcall(function()
+    pp.RequiresLineOfSight = false
+end)
 
-pcall(function()  
-    pp.MaxActivationDistance = math.max(pp.MaxActivationDistance, 30)  
-end)  
+pcall(function()
+    pp.MaxActivationDistance = math.max(pp.MaxActivationDistance, 30)
+end)
 
-if type(fireproximityprompt) == "function" then  
-    pcall(fireproximityprompt, pp)  
-else  
-    pcall(function()  
-        pp:InputHoldBegin()  
-        task.wait(0.1)  
-        pp:InputHoldEnd()  
-    end)  
+if type(fireproximityprompt) == "function" then
+    pcall(fireproximityprompt, pp)
+else
+    pcall(function()
+        pp:InputHoldBegin()
+        task.wait(0.1)
+        pp:InputHoldEnd()
+    end)
 end
 end
 
@@ -1609,23 +1608,23 @@ local function fireNearby(radius)
 local result = nearby(radius)
 local count = 0
 
-for _, entry in ipairs(result.prompts) do  
-    if entry.inst and entry.inst.Parent and entry.inst.Enabled then  
-        firePrompt(entry.inst)  
-        count += 1  
-    end  
-end  
+for _, entry in ipairs(result.prompts) do
+    if entry.inst and entry.inst.Parent and entry.inst.Enabled then
+        firePrompt(entry.inst)
+        count += 1
+    end
+end
 
-for _, entry in ipairs(result.clicks) do  
-    local detector = entry.inst  
-    local part = entry.part  
+for _, entry in ipairs(result.clicks) do
+    local detector = entry.inst
+    local part = entry.part
 
-    if isClickDetectorInRange(detector, part) then  
-        if fireClickDetector(detector) then  
-            count += 1  
-        end  
-    end  
-end  
+    if isClickDetectorInRange(detector, part) then
+        if fireClickDetector(detector) then
+            count += 1
+        end
+    end
+end
 
 return count
 end
@@ -1634,24 +1633,24 @@ local function trigger(obj, part, radius)
 local hrp = getHrp()
 if not obj then return end
 
-local pp = obj:IsA("ProximityPrompt") and obj or obj:FindFirstChildWhichIsA("ProximityPrompt", true)  
-if pp then firePrompt(pp) end  
+local pp = obj:IsA("ProximityPrompt") and obj or obj:FindFirstChildWhichIsA("ProximityPrompt", true)
+if pp then firePrompt(pp) end
 
-local cd = obj:FindFirstChildWhichIsA("ClickDetector", true)  
-if cd then  
-    local cdPart = getClickDetectorPart(cd)  
-    if cdPart and isClickDetectorInRange(cd, cdPart) then  
-        fireClickDetector(cd)  
-    end  
-end  
+local cd = obj:FindFirstChildWhichIsA("ClickDetector", true)
+if cd then
+    local cdPart = getClickDetectorPart(cd)
+    if cdPart and isClickDetectorInRange(cd, cdPart) then
+        fireClickDetector(cd)
+    end
+end
 
-if firetouchinterest and hrp and part then  
-    pcall(function()  
-        firetouchinterest(hrp, part, 0)  
-        task.wait(0.05)  
-        firetouchinterest(hrp, part, 1)  
-    end)  
-end  
+if firetouchinterest and hrp and part then
+    pcall(function()
+        firetouchinterest(hrp, part, 0)
+        task.wait(0.05)
+        firetouchinterest(hrp, part, 1)
+    end)
+end
 
 fireNearby(radius)
 end
@@ -1689,20 +1688,20 @@ if not pos then return false end
 local prompt = findPromptNear(target)
 if not fMoveTo(pos + Vector3.new(0, 1.5, 0), 1.6) then return false end
 
-if prompt then  
-    for _ = 1, 3 do  
-        if jobKey and KKG.farm ~= jobKey then return false end  
-        if checkFn and checkFn() then break end  
-        fFirePrompt(prompt)  
-        task.wait(0.25)  
-    end  
-end  
+if prompt then
+    for _ = 1, 3 do
+        if jobKey and KKG.farm ~= jobKey then return false end
+        if checkFn and checkFn() then break end
+        fFirePrompt(prompt)
+        task.wait(0.25)
+    end
+end
 
-if checkFn and jobKey then  
-    waitUntilCondition(checkFn, waitTime or 1.2, jobKey)  
-else  
-    task.wait(waitTime or 0.7)  
-end  
+if checkFn and jobKey then
+    waitUntilCondition(checkFn, waitTime or 1.2, jobKey)
+else
+    task.wait(waitTime or 0.7)
+end
 return true
 end
 
@@ -1743,40 +1742,40 @@ end
 end
 end
 
-local seenKeys = {}  
-local items = Workspace:FindFirstChild("PuzzleItems")  
-if items then  
-    for _, item in ipairs(items:GetChildren()) do  
-        local itemType = tostring(item:GetAttribute("ItemType") or "")  
-        local attrColor = normalizeColor(item:GetAttribute("KeyColor"))  
-        if itemType:lower() == "key" or attrColor or item.Name:lower():find("key", 1, true) then  
-            seenKeys[item] = true  
-            table.insert(data.keys, {  
-                target = item,  
-                color = attrColor or normalizeColor(findKeyColorName(item.Name)),  
-                prompt = findPromptNear(item)  
-            })  
-        end  
-    end  
-end  
+local seenKeys = {}
+local items = Workspace:FindFirstChild("PuzzleItems")
+if items then
+    for _, item in ipairs(items:GetChildren()) do
+        local itemType = tostring(item:GetAttribute("ItemType") or "")
+        local attrColor = normalizeColor(item:GetAttribute("KeyColor"))
+        if itemType:lower() == "key" or attrColor or item.Name:lower():find("key", 1, true) then
+            seenKeys[item] = true
+            table.insert(data.keys, {
+                target = item,
+                color = attrColor or normalizeColor(findKeyColorName(item.Name)),
+                prompt = findPromptNear(item)
+            })
+        end
+    end
+end
 
-for _, prompt in ipairs(Tracked.Keys) do  
-    if prompt and prompt.Parent then  
-        local model = prompt:FindFirstAncestorOfClass("Model") or prompt.Parent  
-        if not seenKeys[model] and not seenKeys[prompt] then  
-            seenKeys[prompt] = true  
-            local disp = getDisplayName(prompt, model.Name)  
-            table.insert(data.keys, {  
-                target = model,  
-                color = normalizeColor(model:GetAttribute("KeyColor"))  
-                    or normalizeColor(findKeyColorName(disp))  
-                    or normalizeColor(findKeyColorName(prompt.ObjectText))  
-                    or normalizeColor(findKeyColorName(prompt.ActionText)),  
-                prompt = prompt  
-            })  
-        end  
-    end  
-end  
+for _, prompt in ipairs(Tracked.Keys) do
+    if prompt and prompt.Parent then
+        local model = prompt:FindFirstAncestorOfClass("Model") or prompt.Parent
+        if not seenKeys[model] and not seenKeys[prompt] then
+            seenKeys[prompt] = true
+            local disp = getDisplayName(prompt, model.Name)
+            table.insert(data.keys, {
+                target = model,
+                color = normalizeColor(model:GetAttribute("KeyColor"))
+                    or normalizeColor(findKeyColorName(disp))
+                    or normalizeColor(findKeyColorName(prompt.ObjectText))
+                    or normalizeColor(findKeyColorName(prompt.ActionText)),
+                prompt = prompt
+            })
+        end
+    end
+end
 
 return data
 end
@@ -1827,21 +1826,21 @@ if not color and held then
 return true
 end
 
-for _, container in ipairs({ LocalPlayer:FindFirstChild("Backpack"), LocalPlayer.Character }) do  
-    if container then  
-        for _, child in ipairs(container:GetChildren()) do  
-            if child:IsA("Tool") or child:IsA("Model") then  
-                local toolColor = normalizeColor(child:GetAttribute("KeyColor"))  
-                    or normalizeColor(findKeyColorName(child.Name))  
-                if color and toolColor == color then  
-                    return true  
-                elseif not color and child.Name:lower():find("key", 1, true) then  
-                    return true  
-                end  
-            end  
-        end  
-    end  
-end  
+for _, container in ipairs({ LocalPlayer:FindFirstChild("Backpack"), LocalPlayer.Character }) do
+    if container then
+        for _, child in ipairs(container:GetChildren()) do
+            if child:IsA("Tool") or child:IsA("Model") then
+                local toolColor = normalizeColor(child:GetAttribute("KeyColor"))
+                    or normalizeColor(findKeyColorName(child.Name))
+                if color and toolColor == color then
+                    return true
+                elseif not color and child.Name:lower():find("key", 1, true) then
+                    return true
+                end
+            end
+        end
+    end
+end
 return false
 end
 
@@ -1867,84 +1866,84 @@ if KKG.farm ~= jobKey then
 return false
 end
 
-local target = entry and entry.target  
-local prompt = (entry and entry.prompt) or findPromptNear(target)  
-if not target or not prompt or not prompt.Parent then  
-    return false  
-end  
+local target = entry and entry.target
+local prompt = (entry and entry.prompt) or findPromptNear(target)
+if not target or not prompt or not prompt.Parent then
+    return false
+end
 
-local color = entry.color  
-local initialKeyCount = keyToolCount()  
-local keyPos = fPosOf(prompt) or fPosOf(target)  
-if not keyPos then  
-    return false  
-end  
+local color = entry.color
+local initialKeyCount = keyToolCount()
+local keyPos = fPosOf(prompt) or fPosOf(target)
+if not keyPos then
+    return false
+end
 
-if not fMoveTo(keyPos + Vector3.new(0, 1.0, 0), 1.4) then  
-    return false  
-end  
+if not fMoveTo(keyPos + Vector3.new(0, 1.0, 0), 1.4) then
+    return false
+end
 
-local keyPart = getKeyTouchPart(target, prompt)  
+local keyPart = getKeyTouchPart(target, prompt)
 
-local function isCollected()  
-    return hasKeyInInventory(color) or keyToolCount() > initialKeyCount  
-end  
+local function isCollected()
+    return hasKeyInInventory(color) or keyToolCount() > initialKeyCount
+end
 
-if isCollected() then  
-    return true  
-end  
+if isCollected() then
+    return true
+end
 
-for attempt = 1, 6 do  
-    if KKG.farm ~= jobKey then  
-        return false  
-    end  
+for attempt = 1, 6 do
+    if KKG.farm ~= jobKey then
+        return false
+    end
 
-    if isCollected() then  
-        return true  
-    end  
+    if isCollected() then
+        return true
+    end
 
-    if not prompt.Parent then  
-        local disappearanceDeadline = os.clock() + KEY_STOP_DURATION  
-        while KKG.farm == jobKey and os.clock() < disappearanceDeadline do  
-            if isCollected() then  
-                return true  
-            end  
-            task.wait(0.1)  
-        end  
-        return isCollected()  
-    end  
+    if not prompt.Parent then
+        local disappearanceDeadline = os.clock() + KEY_STOP_DURATION
+        while KKG.farm == jobKey and os.clock() < disappearanceDeadline do
+            if isCollected() then
+                return true
+            end
+            task.wait(0.1)
+        end
+        return isCollected()
+    end
 
-    local currentRoot = fRoot()  
-    local currentPromptPos = fPosOf(prompt)  
-    if currentRoot and currentPromptPos  
-        and (currentRoot.Position - (currentPromptPos + Vector3.new(0, 1.0, 0))).Magnitude > 3 then  
-        if not fMoveTo(currentPromptPos + Vector3.new(0, 1.0, 0), 1.4) then  
-            return false  
-        end  
-    end  
+    local currentRoot = fRoot()
+    local currentPromptPos = fPosOf(prompt)
+    if currentRoot and currentPromptPos
+        and (currentRoot.Position - (currentPromptPos + Vector3.new(0, 1.0, 0))).Magnitude > 3 then
+        if not fMoveTo(currentPromptPos + Vector3.new(0, 1.0, 0), 1.4) then
+            return false
+        end
+    end
 
-    trigger(target, keyPart, 12)  
+    trigger(target, keyPart, 12)
 
-    local pickupDeadline = os.clock() + KEY_STOP_DURATION  
-    while KKG.farm == jobKey and os.clock() < pickupDeadline do  
-        if isCollected() then  
-            return true  
-        end  
-        task.wait(0.05)  
-    end  
+    local pickupDeadline = os.clock() + KEY_STOP_DURATION
+    while KKG.farm == jobKey and os.clock() < pickupDeadline do
+        if isCollected() then
+            return true
+        end
+        task.wait(0.05)
+    end
 
-    if KKG.farm ~= jobKey then  
-        return false  
-    end  
+    if KKG.farm ~= jobKey then
+        return false
+    end
 
-    if isCollected() then  
-        return true  
-    end  
+    if isCollected() then
+        return true
+    end
 
-    if not prompt.Parent then  
-        return false  
-    end  
-end  
+    if not prompt.Parent then
+        return false
+    end
+end
 
 return isCollected()
 end
@@ -1958,84 +1957,84 @@ until KKG.farm ~= jobKey or Workspace:GetAttribute("IntroPhase") == "Done" or (o
 end
 if KKG.farm ~= jobKey then return end
 
-local data = fScanPuzzleData()  
-local unlocked = {}  
+local data = fScanPuzzleData()
+local unlocked = {}
 
-for _, entry in ipairs(data.keys) do  
-    if KKG.farm ~= jobKey then return end  
-    local color = entry.color  
+for _, entry in ipairs(data.keys) do
+    if KKG.farm ~= jobKey then return end
+    local color = entry.color
     if color and not unlocked[color] then
-        local pickedUp = collectKeyEntry(entry, jobKey)  
-        if KKG.farm ~= jobKey then return end  
+        local pickedUp = collectKeyEntry(entry, jobKey)
+        if KKG.farm ~= jobKey then return end
 
-        if pickedUp and color then  
-            local currentData = fScanPuzzleData()  
-            local lockPrompt = data.locks[color] or currentData.locks[color]  
-            local lockPos = lockPrompt and fPosOf(lockPrompt)  
-            if lockPrompt and lockPos then  
-                local targetLockPos = lockPos + Vector3.new(0, 1, -2.5)  
-                fMoveTo(targetLockPos, 1.7)  
-                local prevRem = fGetLocksRemaining()  
-                for _ = 1, 4 do  
-                    if KKG.farm ~= jobKey then return end  
-                    fFirePrompt(lockPrompt)  
-                    task.wait(0.3)  
-                    if fGetLocksRemaining() < prevRem then  
-                        break  
-                    end  
-                    fMoveTo(targetLockPos, 1.4)  
-                end  
-                unlocked[color] = true  
-            end  
-        end  
+        if pickedUp and color then
+            local currentData = fScanPuzzleData()
+            local lockPrompt = data.locks[color] or currentData.locks[color]
+            local lockPos = lockPrompt and fPosOf(lockPrompt)
+            if lockPrompt and lockPos then
+                local targetLockPos = lockPos + Vector3.new(0, 1, -2.5)
+                fMoveTo(targetLockPos, 1.7)
+                local prevRem = fGetLocksRemaining()
+                for _ = 1, 4 do
+                    if KKG.farm ~= jobKey then return end
+                    fFirePrompt(lockPrompt)
+                    task.wait(0.3)
+                    if fGetLocksRemaining() < prevRem then
+                        break
+                    end
+                    fMoveTo(targetLockPos, 1.4)
+                end
+                unlocked[color] = true
+            end
+        end
     end
-end  
+end
 
-if fGetLocksRemaining() > 0 then  
-    local t0 = os.clock()  
-    repeat  
-        task.wait(0.25)  
-    until KKG.farm ~= jobKey or fGetLocksRemaining() <= 0 or (os.clock() - t0) > 25  
-end  
+if fGetLocksRemaining() > 0 then
+    local t0 = os.clock()
+    repeat
+        task.wait(0.25)
+    until KKG.farm ~= jobKey or fGetLocksRemaining() <= 0 or (os.clock() - t0) > 25
+end
 
-if KKG.farm == jobKey then  
-    local digits = fGetPasscodeDigits()  
-    if digits and digits ~= "" then  
-        local frontDoor = Workspace:FindFirstChild("FrontDoor")  
-        local keypad = frontDoor and frontDoor:FindFirstChild("Keypad")  
-        local plate = keypad and keypad:FindFirstChild("Plate")  
-        local platePos = fPosOf(plate) or fPosOf(keypad)  
-        if platePos then  
-            fMoveTo(platePos + Vector3.new(0, 1, -2.5), 1.7)  
-            local padPrompt = findPromptNear(keypad)  
-            if padPrompt then  
-                fFirePrompt(padPrompt)  
-                task.wait(0.2)  
-            end  
-        end  
+if KKG.farm == jobKey then
+    local digits = fGetPasscodeDigits()
+    if digits and digits ~= "" then
+        local frontDoor = Workspace:FindFirstChild("FrontDoor")
+        local keypad = frontDoor and frontDoor:FindFirstChild("Keypad")
+        local plate = keypad and keypad:FindFirstChild("Plate")
+        local platePos = fPosOf(plate) or fPosOf(keypad)
+        if platePos then
+            fMoveTo(platePos + Vector3.new(0, 1, -2.5), 1.7)
+            local padPrompt = findPromptNear(keypad)
+            if padPrompt then
+                fFirePrompt(padPrompt)
+                task.wait(0.2)
+            end
+        end
 
-        local submit = findSubmitPasscodeRemote()  
-        if submit then  
-            resetCutsceneMonitor()  
-            local submitOk, submitResult = pcall(function()  
-                return submit:InvokeServer(digits)  
-            end)  
+        local submit = findSubmitPasscodeRemote()
+        if submit then
+            resetCutsceneMonitor()
+            local submitOk, submitResult = pcall(function()
+                return submit:InvokeServer(digits)
+            end)
 
-            if submitOk and KKG.farm == jobKey then  
-                local cutsceneFinished = waitForCutsceneToFinish(jobKey)  
-                if cutsceneFinished and KKG.farm == jobKey then  
-                    local cutscenes = Workspace:FindFirstChild("Cutscenes")  
-                    local markers = cutscenes and cutscenes:FindFirstChild("Markers")  
-                    local bikePos = fPosOf(markers and markers:FindFirstChild("BikePark"))  
-                    if bikePos then  
-                        fMoveTo(bikePos + Vector3.new(0, 3, 0), 2)  
-                    end  
-                end  
-            else  
-                CutsceneMonitor.Armed = false  
-            end  
-        end  
-    end  
+            if submitOk and KKG.farm == jobKey then
+                local cutsceneFinished = waitForCutsceneToFinish(jobKey)
+                if cutsceneFinished and KKG.farm == jobKey then
+                    local cutscenes = Workspace:FindFirstChild("Cutscenes")
+                    local markers = cutscenes and cutscenes:FindFirstChild("Markers")
+                    local bikePos = fPosOf(markers and markers:FindFirstChild("BikePark"))
+                    if bikePos then
+                        fMoveTo(bikePos + Vector3.new(0, 3, 0), 2)
+                    end
+                end
+            else
+                CutsceneMonitor.Armed = false
+            end
+        end
+    end
 end
 end
 
@@ -2043,164 +2042,164 @@ local function runAutoPlayMusic(token)
 local secretEnding = Workspace:FindFirstChild("SecretEnding") or Workspace:WaitForChild("SecretEnding", 8)
 if not secretEnding then return end
 
-local kotakMuzik = secretEnding:FindFirstChild("KotakMuzik")  
-if not kotakMuzik then return end  
+local kotakMuzik = secretEnding:FindFirstChild("KotakMuzik")
+if not kotakMuzik then return end
 
-local boxPrompt = findPromptNear(kotakMuzik:FindFirstChild("Box") or kotakMuzik)  
-local keys = {}  
-local keyPrompts = {}  
+local boxPrompt = findPromptNear(kotakMuzik:FindFirstChild("Box") or kotakMuzik)
+local keys = {}
+local keyPrompts = {}
 
-for i = 1, 4 do  
-    local keyPart = kotakMuzik:FindFirstChild("Key_" .. i)  
-    if keyPart then  
-        keys[i] = keyPart  
-        keyPrompts[i] = findPromptNear(keyPart)  
-    end  
-end  
+for i = 1, 4 do
+    local keyPart = kotakMuzik:FindFirstChild("Key_" .. i)
+    if keyPart then
+        keys[i] = keyPart
+        keyPrompts[i] = findPromptNear(keyPart)
+    end
+end
 
-local melodyLength = 5  
-local noteGap = 0.9  
-pcall(function()  
-    local secretShared = ReplicatedStorage:FindFirstChild("SecretShared")  
-    local cfgModule = secretShared and secretShared:FindFirstChild("SecretConfig")  
-    if cfgModule and cfgModule:IsA("ModuleScript") then  
-        local cfg = require(cfgModule)  
-        melodyLength = tonumber(cfg.MelodyLength) or melodyLength  
-        noteGap = (tonumber(cfg.NoteGap) or 0.8) + 0.1  
-    end  
-end)  
+local melodyLength = 5
+local noteGap = 0.9
+pcall(function()
+    local secretShared = ReplicatedStorage:FindFirstChild("SecretShared")
+    local cfgModule = secretShared and secretShared:FindFirstChild("SecretConfig")
+    if cfgModule and cfgModule:IsA("ModuleScript") then
+        local cfg = require(cfgModule)
+        melodyLength = tonumber(cfg.MelodyLength) or melodyLength
+        noteGap = (tonumber(cfg.NoteGap) or 0.8) + 0.1
+    end
+end)
 
-local function isKeyLit(index)  
-    local part = keys[index]  
-    return part and part.Material == Enum.Material.Neon or false  
-end  
+local function isKeyLit(index)
+    local part = keys[index]
+    return part and part.Material == Enum.Material.Neon or false
+end
 
-local function areAllKeysLit()  
-    for i = 1, 4 do  
-        if not isKeyLit(i) then return false end  
-    end  
-    return true  
-end  
+local function areAllKeysLit()
+    for i = 1, 4 do
+        if not isKeyLit(i) then return false end
+    end
+    return true
+end
 
-local function areAllKeysStopped()  
-    for i = 1, 4 do  
-        if isKeyLit(i) then return false end  
-    end  
-    return true  
-end  
+local function areAllKeysStopped()
+    for i = 1, 4 do
+        if isKeyLit(i) then return false end
+    end
+    return true
+end
 
-local function waitUntil(checkFn, timeout)  
-    local deadline = os.clock() + (timeout or 2)  
-    while KKG.farm == token and os.clock() < deadline do  
-        if checkFn() then return true end  
-        task.wait(0.05)  
-    end  
-    return checkFn()  
-end  
+local function waitUntil(checkFn, timeout)
+    local deadline = os.clock() + (timeout or 2)
+    while KKG.farm == token and os.clock() < deadline do
+        if checkFn() then return true end
+        task.wait(0.05)
+    end
+    return checkFn()
+end
 
-local attempts = 0  
-while KKG.farm == token and (Workspace:GetAttribute("SecretStage") == 2 or tonumber(Workspace:GetAttribute("SecretStage")) == 2) and attempts < 12 do  
-    attempts = attempts + 1  
+local attempts = 0
+while KKG.farm == token and (Workspace:GetAttribute("SecretStage") == 2 or tonumber(Workspace:GetAttribute("SecretStage")) == 2) and attempts < 12 do
+    attempts = attempts + 1
 
-    local recorded = {}  
-    local lastNoteTime = os.clock()  
-    local connections = {}  
+    local recorded = {}
+    local lastNoteTime = os.clock()
+    local connections = {}
 
-    for i = 1, 4 do  
-        local part = keys[i]  
-        if part then  
-            table.insert(connections, part:GetPropertyChangedSignal("Material"):Connect(function()  
-                if not isKeyLit(i) then return end  
-                task.delay(0.1, function()  
-                    if isKeyLit(i) and not areAllKeysLit() then  
-                        lastNoteTime = os.clock()  
-                        table.insert(recorded, i)  
-                    end  
-                end)  
-            end))  
-        end  
-    end  
+    for i = 1, 4 do
+        local part = keys[i]
+        if part then
+            table.insert(connections, part:GetPropertyChangedSignal("Material"):Connect(function()
+                if not isKeyLit(i) then return end
+                task.delay(0.1, function()
+                    if isKeyLit(i) and not areAllKeysLit() then
+                        lastNoteTime = os.clock()
+                        table.insert(recorded, i)
+                    end
+                end)
+            end))
+        end
+    end
 
-    local lastListenTime = -10  
-    local listenDeadline = os.clock() + 25  
+    local lastListenTime = -10
+    local listenDeadline = os.clock() + 25
 
-    while KKG.farm == token and (Workspace:GetAttribute("SecretStage") == 2 or tonumber(Workspace:GetAttribute("SecretStage")) == 2)  
-        and #recorded < melodyLength and os.clock() < listenDeadline do  
+    while KKG.farm == token and (Workspace:GetAttribute("SecretStage") == 2 or tonumber(Workspace:GetAttribute("SecretStage")) == 2)
+        and #recorded < melodyLength and os.clock() < listenDeadline do
 
-        if #recorded > 0 and (os.clock() - lastNoteTime) > 2.5 then  
-            table.clear(recorded)  
-            lastListenTime = -10  
-        end  
+        if #recorded > 0 and (os.clock() - lastNoteTime) > 2.5 then
+            table.clear(recorded)
+            lastListenTime = -10
+        end
 
-        if #recorded == 0 and (os.clock() - lastListenTime) > 3 then  
-            local boxPos = fPosOf(boxPrompt or kotakMuzik:FindFirstChild("Box") or kotakMuzik)  
-            if boxPos and boxPrompt then  
-                fMoveTo(boxPos + Vector3.new(0, 2.5, 0), 1.6)  
-                fFirePrompt(boxPrompt)  
-                lastListenTime = os.clock()  
-            end  
-        end  
+        if #recorded == 0 and (os.clock() - lastListenTime) > 3 then
+            local boxPos = fPosOf(boxPrompt or kotakMuzik:FindFirstChild("Box") or kotakMuzik)
+            if boxPos and boxPrompt then
+                fMoveTo(boxPos + Vector3.new(0, 2.5, 0), 1.6)
+                fFirePrompt(boxPrompt)
+                lastListenTime = os.clock()
+            end
+        end
 
-        task.wait(0.05)  
-    end  
+        task.wait(0.05)
+    end
 
-    for _, conn in ipairs(connections) do  
-        conn:Disconnect()  
-    end  
+    for _, conn in ipairs(connections) do
+        conn:Disconnect()
+    end
 
-    if #recorded >= melodyLength and (Workspace:GetAttribute("SecretStage") == 2 or tonumber(Workspace:GetAttribute("SecretStage")) == 2) then  
-        waitUntil(areAllKeysStopped, 2)  
-        task.wait(0.3)  
+    if #recorded >= melodyLength and (Workspace:GetAttribute("SecretStage") == 2 or tonumber(Workspace:GetAttribute("SecretStage")) == 2) then
+        waitUntil(areAllKeysStopped, 2)
+        task.wait(0.3)
 
-        local function pressKeyUntilPlayed(keyIndex)  
-            local prompt = keyPrompts[keyIndex]  
-            local pos = fPosOf(prompt or keys[keyIndex])  
-            if not prompt or not pos then return "hilang" end  
+        local function pressKeyUntilPlayed(keyIndex)
+            local prompt = keyPrompts[keyIndex]
+            local pos = fPosOf(prompt or keys[keyIndex])
+            if not prompt or not pos then return "hilang" end
 
-            local root = fRoot()  
-            if root and (root.Position - pos).Magnitude > 6 then  
-                fMoveTo(pos + Vector3.new(0, 2, 0), 1.5)  
-            end  
+            local root = fRoot()
+            if root and (root.Position - pos).Magnitude > 6 then
+                fMoveTo(pos + Vector3.new(0, 2, 0), 1.5)
+            end
 
-            for _ = 1, 3 do  
-                fFirePrompt(prompt)  
-                local t0 = os.clock()  
-                while (os.clock() - t0) < 0.6 do  
-                    if isKeyLit(keyIndex) then  
-                        task.wait(0.08)  
-                        return areAllKeysLit() and "salah" or "ok"  
-                    end  
-                    task.wait(0.02)  
-                end  
-            end  
+            for _ = 1, 3 do
+                fFirePrompt(prompt)
+                local t0 = os.clock()
+                while (os.clock() - t0) < 0.6 do
+                    if isKeyLit(keyIndex) then
+                        task.wait(0.08)
+                        return areAllKeysLit() and "salah" or "ok"
+                    end
+                    task.wait(0.02)
+                end
+            end
 
-            return "hilang"  
-        end  
+            return "hilang"
+        end
 
-        local failed = false  
-        for _, noteIndex in ipairs(recorded) do  
-            if KKG.farm ~= token or (Workspace:GetAttribute("SecretStage") ~= 2 and tonumber(Workspace:GetAttribute("SecretStage")) ~= 2) then  
-                failed = true  
-                break  
-            end  
+        local failed = false
+        for _, noteIndex in ipairs(recorded) do
+            if KKG.farm ~= token or (Workspace:GetAttribute("SecretStage") ~= 2 and tonumber(Workspace:GetAttribute("SecretStage")) ~= 2) then
+                failed = true
+                break
+            end
 
-            local status = pressKeyUntilPlayed(noteIndex)  
-            if status ~= "ok" then  
-                failed = true  
-                break  
-            end  
+            local status = pressKeyUntilPlayed(noteIndex)
+            if status ~= "ok" then
+                failed = true
+                break
+            end
 
-            task.wait(noteGap)  
-        end  
+            task.wait(noteGap)
+        end
 
-        if not failed then  
-            waitUntil(function()  
-                return (Workspace:GetAttribute("SecretStage") ~= 2 and tonumber(Workspace:GetAttribute("SecretStage")) ~= 2)  
-            end, 3)  
-        end  
+        if not failed then
+            waitUntil(function()
+                return (Workspace:GetAttribute("SecretStage") ~= 2 and tonumber(Workspace:GetAttribute("SecretStage")) ~= 2)
+            end, 3)
+        end
 
-        waitUntil(areAllKeysStopped, 3)  
-    end  
+        waitUntil(areAllKeysStopped, 3)
+    end
 end
 end
 
@@ -2209,109 +2208,109 @@ local function active()
 return KKG.farm == jobKey
 end
 
-local function getSecretRoot()  
-    return Workspace:FindFirstChild("SecretEnding")  
-end  
+local function getSecretRoot()
+    return Workspace:FindFirstChild("SecretEnding")
+end
 
-local function stage()  
-    local s = getSecretRoot()  
-    local val = Workspace:GetAttribute("SecretStage")  
-    if val == nil and s then  
-        val = s:GetAttribute("SecretStage")  
-    end  
-    return tonumber(val) or 0  
-end  
+local function stage()
+    local s = getSecretRoot()
+    local val = Workspace:GetAttribute("SecretStage")
+    if val == nil and s then
+        val = s:GetAttribute("SecretStage")
+    end
+    return tonumber(val) or 0
+end
 
-local function getOrderString()  
-    local s = getSecretRoot()  
-    local order = Workspace:GetAttribute("SecretOrderIds")  
-    if (not order or tostring(order) == "") and s then  
-        order = s:GetAttribute("SecretOrderIds")  
-    end  
-    return tostring(order or "")  
-end  
+local function getOrderString()
+    local s = getSecretRoot()
+    local order = Workspace:GetAttribute("SecretOrderIds")
+    if (not order or tostring(order) == "") and s then
+        order = s:GetAttribute("SecretOrderIds")
+    end
+    return tostring(order or "")
+end
 
-local secret = getSecretRoot()  
-if not secret then  
-    secret = Workspace:WaitForChild("SecretEnding", 8)  
-    if not secret or not active() then return end  
-end  
+local secret = getSecretRoot()
+if not secret then
+    secret = Workspace:WaitForChild("SecretEnding", 8)
+    if not secret or not active() then return end
+end
 
-local visitedPelita = {}  
-local tStart = os.clock()  
+local visitedPelita = {}
+local tStart = os.clock()
 
-while active() and (os.clock() - tStart) < 150 do  
-    secret = getSecretRoot()  
-    if not secret then break end  
+while active() and (os.clock() - tStart) < 150 do
+    secret = getSecretRoot()
+    if not secret then break end
 
-    local curStage = stage()  
+    local curStage = stage()
 
-    if curStage < 1 then  
-        local photoClue = secret:FindFirstChild("PhotoClue")  
-        local spot = (photoClue and photoClue:FindFirstChild("Spot")) or photoClue  
-        if spot then  
-            fVisit(spot, 1.0, function()  
-                return stage() >= 1  
-            end, jobKey)  
-        else  
-            task.wait(0.25)  
-        end  
+    if curStage < 1 then
+        local photoClue = secret:FindFirstChild("PhotoClue")
+        local spot = (photoClue and photoClue:FindFirstChild("Spot")) or photoClue
+        if spot then
+            fVisit(spot, 1.0, function()
+                return stage() >= 1
+            end, jobKey)
+        else
+            task.wait(0.25)
+        end
 
-    elseif curStage == 1 then  
-        local byKey = {}  
-        local pelitaFolder = secret:FindFirstChild("Pelita")  
-        if pelitaFolder then  
-            for _, pelita in ipairs(pelitaFolder:GetChildren()) do  
-                local sign = pelita:FindFirstChild("SymbolSign")  
-                local nameLabel = sign and sign:FindFirstChild("SymbolName")  
-                if nameLabel and nameLabel.Text then  
-                    local rawClean = cleanText(nameLabel.Text):lower()  
-                    local digits = rawClean:gsub("%D", "")  
-                    if rawClean ~= "" then  
-                        byKey[rawClean] = pelita  
-                    end  
-                    if digits ~= "" then  
-                        byKey[digits] = pelita  
-                    end  
-                end  
-            end  
-        end  
+    elseif curStage == 1 then
+        local byKey = {}
+        local pelitaFolder = secret:FindFirstChild("Pelita")
+        if pelitaFolder then
+            for _, pelita in ipairs(pelitaFolder:GetChildren()) do
+                local sign = pelita:FindFirstChild("SymbolSign")
+                local nameLabel = sign and sign:FindFirstChild("SymbolName")
+                if nameLabel and nameLabel.Text then
+                    local rawClean = cleanText(nameLabel.Text):lower()
+                    local digits = rawClean:gsub("%D", "")
+                    if rawClean ~= "" then
+                        byKey[rawClean] = pelita
+                    end
+                    if digits ~= "" then
+                        byKey[digits] = pelita
+                    end
+                end
+            end
+        end
 
-        local orderStr = getOrderString()  
-        local didAny = false  
-        for rawToken in string.gmatch(orderStr, "%S+") do  
-            if not active() or stage() ~= 1 then break end  
-            local tokenLower = cleanText(rawToken):lower()  
-            local tokenDigits = tokenLower:gsub("%D", "")  
-            local pelitaObj = byKey[tokenLower] or (tokenDigits ~= "" and byKey[tokenDigits]) or nil  
+        local orderStr = getOrderString()
+        local didAny = false
+        for rawToken in string.gmatch(orderStr, "%S+") do
+            if not active() or stage() ~= 1 then break end
+            local tokenLower = cleanText(rawToken):lower()
+            local tokenDigits = tokenLower:gsub("%D", "")
+            local pelitaObj = byKey[tokenLower] or (tokenDigits ~= "" and byKey[tokenDigits]) or nil
 
-            if pelitaObj and not visitedPelita[pelitaObj] then  
-                didAny = true  
-                visitedPelita[pelitaObj] = true  
-                fVisit(pelitaObj, 0.7, nil, jobKey)  
-            end  
-        end  
+            if pelitaObj and not visitedPelita[pelitaObj] then
+                didAny = true
+                visitedPelita[pelitaObj] = true
+                fVisit(pelitaObj, 0.7, nil, jobKey)
+            end
+        end
 
-        if not didAny then  
-            task.wait(0.25)  
-        end  
+        if not didAny then
+            task.wait(0.25)
+        end
 
-    elseif curStage == 2 then  
-        runAutoPlayMusic(jobKey)  
-        task.wait(0.5)  
+    elseif curStage == 2 then
+        runAutoPlayMusic(jobKey)
+        task.wait(0.5)
 
-    elseif curStage == 3 then  
-        local pos = fPosOf(secret:FindFirstChild("RitualCircle"))  
-        if pos then  
-            fMoveTo(pos + Vector3.new(0, 2.5, 0), 1.6)  
-            task.wait(0.2)  
-        else  
-            task.wait(0.25)  
-        end  
+    elseif curStage == 3 then
+        local pos = fPosOf(secret:FindFirstChild("RitualCircle"))
+        if pos then
+            fMoveTo(pos + Vector3.new(0, 2.5, 0), 1.6)
+            task.wait(0.2)
+        else
+            task.wait(0.25)
+        end
 
-    else  
-        break  
-    end  
+    else
+        break
+    end
 end
 end
 
@@ -2320,33 +2319,33 @@ KKG.moveId = KKG.moveId + 1
 KKG.farm = nil
 KKG.mode = nil
 
-local key = {}  
-KKG.farm = key  
-KKG.mode = mode  
-syncAutoToggles(mode)  
+local key = {}
+KKG.farm = key
+KKG.mode = mode
+syncAutoToggles(mode)
 
-task.spawn(function()  
-    local prevNoclip = State.Noclip  
-    State.Noclip = true  
+task.spawn(function()
+    local prevNoclip = State.Noclip
+    State.Noclip = true
 
-    local ok, err = pcall(function()  
-        if mode == "ending" then  
-            fAutoEndingJob(key)  
-        elseif mode == "secret" then  
-            fAutoSecretJob(key)  
-        end  
-    end)  
+    local ok, err = pcall(function()
+        if mode == "ending" then
+            fAutoEndingJob(key)
+        elseif mode == "secret" then
+            fAutoSecretJob(key)
+        end
+    end)
 
-    if not ok then  
-        warn("[AutoFarm Error]: " .. tostring(err))  
-    end  
+    if not ok then
+        warn("[AutoFarm Error]: " .. tostring(err))
+    end
 
-    State.Noclip = prevNoclip  
-    if KKG.farm == key then  
-        KKG.farm = nil  
-        KKG.mode = nil  
-        syncAutoToggles(nil)  
-    end  
+    State.Noclip = prevNoclip
+    if KKG.farm == key then
+        KKG.farm = nil
+        KKG.mode = nil
+        syncAutoToggles(nil)
+    end
 end)
 end
 
