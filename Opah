@@ -1453,7 +1453,7 @@ local function getHrp()
     return fRoot()
 end
 
-local CLICK_DETECTOR_RADIUS = 0.5
+local CLICK_DETECTOR_RADIUS = 1.5
 local ClickDetectorWatchers = {}
 
 local function isKeyName(name)
