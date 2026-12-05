@@ -1421,102 +1421,34 @@ end
 return false
 end
 
-local PROXIMITY_PROMPT_RADIUS = 1.5
-local clampedProximityPrompts = setmetatable({}, {__mode = "k"})
-
-local function applyProximityPromptLimit(prompt)
-if not prompt or not prompt.Parent or not prompt:IsA("ProximityPrompt") then
-return
-end
-
-pcall(function()
-local currentDistance = tonumber(prompt.MaxActivationDistance)
-if currentDistance then
-local limitedDistance = math.min(math.max(currentDistance, 0), PROXIMITY_PROMPT_RADIUS)
-if prompt.MaxActivationDistance ~= limitedDistance then
-prompt.MaxActivationDistance = limitedDistance
-end
-end
-end)
-end
-
-local function clampProximityPromptDistance(prompt)
-if not prompt or not prompt:IsA("ProximityPrompt") then
-return
-end
-
-applyProximityPromptLimit(prompt)
-
-if clampedProximityPrompts[prompt] then
-return
-end
-
-clampedProximityPrompts[prompt] = true
-
-pcall(function()
-prompt:GetPropertyChangedSignal("MaxActivationDistance"):Connect(function()
-if prompt.Parent then
-applyProximityPromptLimit(prompt)
-end
-end)
-end)
-end
-
-local function isProximityPromptInRange(prompt)
-if not prompt or not prompt.Parent or not prompt:IsA("ProximityPrompt") or not prompt.Enabled then
-return false
-end
-
-clampProximityPromptDistance(prompt)
-
-local root = getRoot()
-local position = getPosition(prompt)
-if not root or not root.Parent or not position then
-return false
-end
-
-local allowedDistance = tonumber(prompt.MaxActivationDistance)
-if not allowedDistance then
-return false
-end
-
-allowedDistance = math.min(allowedDistance, PROXIMITY_PROMPT_RADIUS)
-if allowedDistance <= 0 then
-return false
-end
-
-return (root.Position - position).Magnitude <= allowedDistance
-end
-
-local function fFirePrompt(prompt)
-if not isProximityPromptInRange(prompt) then
-return false
-end
-
-pcall(function()
-prompt.HoldDuration = 0
-prompt.RequiresLineOfSight = false
-end)
-
-local fired = false
-pcall(function()
-if type(fireproximityprompt) == "function" then
-fireproximityprompt(prompt)
-fired = true
-end
-end)
-
-return fired
-end
-
 local player = LocalPlayer
 
 local function getHrp()
 return fRoot()
 end
 
-local CLICK_DETECTOR_RADIUS = 12
-local clampedClickDetectors = setmetatable({}, {__mode = "k"})
+local INTERACTION_STUDS = 0.5
+local originalPromptDistances = setmetatable({}, {__mode = "k"})
+local originalClickDistances = setmetatable({}, {__mode = "k"})
+
+local function isAutoInteractionActive()
+return KKG ~= nil
+    and KKG.farm ~= nil
+    and (KKG.mode == "ending" or KKG.mode == "secret")
+end
+
+local function isInteractionPositionValid(position)
+if not isAutoInteractionActive() or typeof(position) ~= "Vector3" then
+    return false
+end
+
+local hrp = getHrp()
+if not hrp or not hrp.Parent then
+    return false
+end
+
+return (hrp.Position - position).Magnitude <= INTERACTION_STUDS
+end
 
 local function isKeyName(name)
 return tostring(name or ""):lower():find("key", 1, true) ~= nil
@@ -1539,86 +1471,130 @@ end
 return parent:FindFirstAncestorWhichIsA("BasePart")
 end
 
-local function clampClickDetectorDistance(detector)
-if not detector or not detector:IsA("ClickDetector") then
-return
+local function clampPromptDistance(prompt)
+if not prompt or not prompt:IsA("ProximityPrompt") or not prompt.Parent then
+    return false
 end
 
-pcall(function()
-    detector.MaxActivationDistance = CLICK_DETECTOR_RADIUS
-end)
-
-if clampedClickDetectors[detector] then
-    return
+if originalPromptDistances[prompt] == nil then
+    originalPromptDistances[prompt] = prompt.MaxActivationDistance
 end
 
-clampedClickDetectors[detector] = true
-
-pcall(function()
-    detector:GetPropertyChangedSignal("MaxActivationDistance"):Connect(function()
-        pcall(function()
-            detector.MaxActivationDistance = CLICK_DETECTOR_RADIUS
-        end)
+local targetDistance = math.min(originalPromptDistances[prompt], INTERACTION_STUDS)
+if prompt.MaxActivationDistance ~= targetDistance then
+    pcall(function()
+        prompt.MaxActivationDistance = targetDistance
     end)
-end)
-end
-
-local function isClickDetectorInRange(detector, part)
-if not detector or not detector.Parent or not part or not part.Parent then
-return false
-end
-
-local hrp = getHrp()
-if not hrp or not hrp.Parent then
-    return false
-end
-
-clampClickDetectorDistance(detector)
-
-local distance = (hrp.Position - part.Position).Magnitude
-if distance > CLICK_DETECTOR_RADIUS then
-    return false
 end
 
 return true
 end
 
+local function clampClickDetectorDistance(detector)
+if not detector or not detector:IsA("ClickDetector") or not detector.Parent then
+    return false
+end
+
+if originalClickDistances[detector] == nil then
+    originalClickDistances[detector] = detector.MaxActivationDistance
+end
+
+local targetDistance = math.min(originalClickDistances[detector], INTERACTION_STUDS)
+if detector.MaxActivationDistance ~= targetDistance then
+    pcall(function()
+        detector.MaxActivationDistance = targetDistance
+    end)
+end
+
+return true
+end
+
+local function restoreInteractionDistances()
+for prompt, distance in pairs(originalPromptDistances) do
+    if prompt and prompt.Parent then
+        pcall(function()
+            prompt.MaxActivationDistance = distance
+        end)
+    end
+    originalPromptDistances[prompt] = nil
+end
+
+for detector, distance in pairs(originalClickDistances) do
+    if detector and detector.Parent then
+        pcall(function()
+            detector.MaxActivationDistance = distance
+        end)
+    end
+    originalClickDistances[detector] = nil
+end
+end
+
+local function isPromptInRange(prompt)
+if not prompt or not prompt:IsA("ProximityPrompt") or not prompt.Parent or not prompt.Enabled then
+    return false
+end
+
+local position = getPosition(prompt)
+if not position or not isInteractionPositionValid(position) then
+    return false
+end
+
+clampPromptDistance(prompt)
+return true
+end
+
+local function isClickDetectorInRange(detector, part)
+if not detector or not detector.Parent or not part or not part.Parent then
+    return false
+end
+
+if not isInteractionPositionValid(part.Position) then
+    return false
+end
+
+clampClickDetectorDistance(detector)
+return true
+end
+
+local function clampAllInteractionDistances()
+if not isAutoInteractionActive() then
+    return
+end
+
 for _, descendant in ipairs(Workspace:GetDescendants()) do
-if descendant:IsA("ClickDetector") then
-clampClickDetectorDistance(descendant)
-elseif descendant:IsA("ProximityPrompt") then
-clampProximityPromptDistance(descendant)
+    if descendant:IsA("ProximityPrompt") then
+        clampPromptDistance(descendant)
+    elseif descendant:IsA("ClickDetector") then
+        clampClickDetectorDistance(descendant)
+    end
 end
 end
 
 Workspace.DescendantAdded:Connect(function(descendant)
-if descendant:IsA("ClickDetector") then
-clampClickDetectorDistance(descendant)
-elseif descendant:IsA("ProximityPrompt") then
-clampProximityPromptDistance(descendant)
+if not isAutoInteractionActive() then
+    return
+end
+
+if descendant:IsA("ProximityPrompt") then
+    clampPromptDistance(descendant)
+elseif descendant:IsA("ClickDetector") then
+    clampClickDetectorDistance(descendant)
 end
 end)
 
 local function nearby(radius)
 local result = {prompts = {}, clicks = {}}
-local hrp = getHrp()
-if not hrp then
-return result
+if not isAutoInteractionActive() then
+    return result
 end
-
-local promptRadius = math.max(tonumber(radius) or 12, 0)
 
 for _, inst in ipairs(Workspace:GetDescendants()) do
     if inst:IsA("ProximityPrompt") then
-        local promptPosition = getPosition(inst)
-        if isProximityPromptInRange(inst) and promptPosition
-            and (promptPosition - hrp.Position).Magnitude <= promptRadius then
+        if isPromptInRange(inst) then
             table.insert(result.prompts, {inst = inst})
         end
     elseif inst:IsA("ClickDetector") then
         local part = getClickDetectorPart(inst)
-        clampClickDetectorDistance(inst)
-
         if part and isClickDetectorInRange(inst, part) then
             table.insert(result.clicks, {inst = inst, part = part})
         end
@@ -1629,63 +1605,69 @@ return result
 end
 
 local function firePrompt(pp)
-if not isProximityPromptInRange(pp) then
-return false
+if not isPromptInRange(pp) then
+    return false
 end
-
-pcall(function()
-pp.HoldDuration = 0
-pp.RequiresLineOfSight = false
-end)
 
 if type(fireproximityprompt) == "function" then
-return pcall(fireproximityprompt, pp)
+    local ok = pcall(fireproximityprompt, pp)
+    return ok
 end
 
-return pcall(function()
-pp:InputHoldBegin()
-task.wait(0.1)
-pp:InputHoldEnd()
+local ok = pcall(function()
+    pp:InputHoldBegin()
+    task.wait(math.max(tonumber(pp.HoldDuration) or 0, 0.05))
+    pp:InputHoldEnd()
 end)
+
+return ok
 end
 
 local function fireClickDetector(detector)
+local part = getClickDetectorPart(detector)
+if not part or not isClickDetectorInRange(detector, part) then
+    return false
+end
+
 if type(fireclickdetector) == "function" then
-pcall(fireclickdetector, detector)
-return true
+    local ok = pcall(fireclickdetector, detector)
+    return ok
 end
+
 if type(getconnections) == "function" then
-local connections = getconnections(detector.MouseClick)
-if connections then
-for _, conn in ipairs(connections) do
-pcall(function() conn:Fire(LocalPlayer) end)
+    local ok, connections = pcall(getconnections, detector.MouseClick)
+    if ok and connections then
+        local fired = false
+        for _, conn in ipairs(connections) do
+            pcall(function()
+                conn:Fire(LocalPlayer)
+                fired = true
+            end)
+        end
+        return fired
+    end
 end
-return true
-end
-end
+
 return false
 end
 
 local function fireNearby(radius)
+if not isAutoInteractionActive() then
+    return 0
+end
+
 local result = nearby(radius)
 local count = 0
 
 for _, entry in ipairs(result.prompts) do
-    if entry.inst and isProximityPromptInRange(entry.inst) then
-        if firePrompt(entry.inst) then
-            count += 1
-        end
+    if entry.inst and entry.inst.Parent and firePrompt(entry.inst) then
+        count += 1
     end
 end
 
 for _, entry in ipairs(result.clicks) do
-    local detector = entry.inst
-    local part = entry.part
-
-    if isClickDetectorInRange(detector, part) then
-        if fireClickDetector(detector) then
-            count += 1
-        end
+    if entry.inst and entry.inst.Parent and fireClickDetector(entry.inst) then
+        count += 1
     end
 end
 
@@ -1693,21 +1675,22 @@ return count
 end
 
 local function trigger(obj, part, radius)
-local hrp = getHrp()
-if not obj then return end
-
-local pp = obj:IsA("ProximityPrompt") and obj or obj:FindFirstChildWhichIsA("ProximityPrompt", true)
-if pp then firePrompt(pp) end
-
-local cd = obj:FindFirstChildWhichIsA("ClickDetector", true)
-if cd then
-    local cdPart = getClickDetectorPart(cd)
-    if cdPart and isClickDetectorInRange(cd, cdPart) then
-        fireClickDetector(cd)
-    end
+if not isAutoInteractionActive() or not obj then
+    return
 end
 
-if firetouchinterest and hrp and part then
+local hrp = getHrp()
+local pp = obj:IsA("ProximityPrompt") and obj or obj:FindFirstChildWhichIsA("ProximityPrompt", true)
+if pp then
+    firePrompt(pp)
+end
+
+local cd = obj:IsA("ClickDetector") and obj or obj:FindFirstChildWhichIsA("ClickDetector", true)
+if cd then
+    fireClickDetector(cd)
+end
+
+if firetouchinterest and hrp and part and part.Parent and isInteractionPositionValid(part.Position) then
     pcall(function()
         firetouchinterest(hrp, part, 0)
         task.wait(0.05)
@@ -1716,6 +1699,41 @@ if firetouchinterest and hrp and part then
 end
 
 fireNearby(radius)
+end
+
+local function fFirePrompt(prompt)
+return firePrompt(prompt)
+end
+
+local function fMoveToInteraction(target, fallbackPosition)
+local position
+
+if target then
+    if target:IsA("ProximityPrompt") then
+        position = getPosition(target)
+    elseif target:IsA("ClickDetector") then
+        local detectorPart = getClickDetectorPart(target)
+        position = detectorPart and detectorPart.Position
+    else
+        local prompt = findPromptNear(target)
+        if prompt then
+            position = getPosition(prompt)
+        end
+
+        if not position then
+            local detector = target:FindFirstChildWhichIsA("ClickDetector", true)
+            local detectorPart = detector and getClickDetectorPart(detector)
+            position = detectorPart and detectorPart.Position
+        end
+    end
+end
+
+position = position or fallbackPosition
+if typeof(position) ~= "Vector3" then
+    return false
+end
+
+return fMoveTo(position, INTERACTION_STUDS * 0.8)
 end
 
 local function getKeyTouchPart(target, prompt)
@@ -1746,16 +1764,29 @@ return checkFn()
 end
 
 local function fVisit(target, waitTime, checkFn, jobKey)
-local prompt = findPromptNear(target)
-local pos = (prompt and fPosOf(prompt)) or fPosOf(target)
+local pos = fPosOf(target)
 if not pos then return false end
-if not fMoveTo(pos + Vector3.new(0, 1, 0), 0.35) then return false end
+local prompt = findPromptNear(target)
+local detector = target:IsA("ClickDetector") and target or target:FindFirstChildWhichIsA("ClickDetector", true)
+local detectorPart = detector and getClickDetectorPart(detector)
+local interactionPosition = (prompt and fPosOf(prompt)) or (detectorPart and detectorPart.Position) or pos
 
-if prompt then
+if prompt or detector then
+    if not fMoveTo(interactionPosition, INTERACTION_STUDS * 0.8) then return false end
+else
+    if not fMoveTo(pos + Vector3.new(0, 1.5, 0), 1.6) then return false end
+end
+
+if prompt or detector then
     for _ = 1, 3 do
         if jobKey and KKG.farm ~= jobKey then return false end
         if checkFn and checkFn() then break end
-        fFirePrompt(prompt)
+        if prompt then
+            fFirePrompt(prompt)
+        end
+        if detector then
+            fireClickDetector(detector)
+        end
         task.wait(0.25)
     end
 end
@@ -1942,7 +1973,7 @@ if not keyPos then
     return false
 end
 
-if not fMoveTo(keyPos + Vector3.new(0, 1.0, 0), 0.35) then
+if not fMoveTo(keyPos, INTERACTION_STUDS * 0.8) then
     return false
 end
 
@@ -1976,11 +2007,9 @@ for attempt = 1, 6 do
         return isCollected()
     end
 
-    local currentRoot = fRoot()
     local currentPromptPos = fPosOf(prompt)
-    if currentRoot and currentPromptPos
-        and (currentRoot.Position - currentPromptPos).Magnitude > PROXIMITY_PROMPT_RADIUS then
-        if not fMoveTo(currentPromptPos + Vector3.new(0, 1.0, 0), 0.35) then
+    if currentPromptPos and not isInteractionPositionValid(currentPromptPos) then
+        if not fMoveTo(currentPromptPos, INTERACTION_STUDS * 0.8) then
             return false
         end
     end
@@ -2035,8 +2064,8 @@ for _, entry in ipairs(data.keys) do
             local lockPrompt = data.locks[color] or currentData.locks[color]
             local lockPos = lockPrompt and fPosOf(lockPrompt)
             if lockPrompt and lockPos then
-                local targetLockPos = lockPos + Vector3.new(0, 1, 0)
-                fMoveTo(targetLockPos, 0.35)
+                local targetLockPos = lockPos
+                fMoveToInteraction(lockPrompt, targetLockPos)
                 local prevRem = fGetLocksRemaining()
                 for _ = 1, 4 do
                     if KKG.farm ~= jobKey then return end
@@ -2045,7 +2074,7 @@ for _, entry in ipairs(data.keys) do
                     if fGetLocksRemaining() < prevRem then
                         break
                     end
-                    fMoveTo(targetLockPos, 0.35)
+                    fMoveToInteraction(lockPrompt, targetLockPos)
                 end
                 unlocked[color] = true
             end
@@ -2069,7 +2098,11 @@ if KKG.farm == jobKey then
         local padPrompt = findPromptNear(keypad)
         local platePos = (padPrompt and fPosOf(padPrompt)) or fPosOf(plate) or fPosOf(keypad)
         if platePos then
-            fMoveTo(platePos + Vector3.new(0, 1, 0), 0.35)
+            if padPrompt then
+                fMoveToInteraction(padPrompt, platePos)
+            else
+                fMoveTo(platePos, INTERACTION_STUDS * 0.8)
+            end
             if padPrompt then
                 fFirePrompt(padPrompt)
                 task.wait(0.2)
@@ -2197,7 +2230,7 @@ while KKG.farm == token and (Workspace:GetAttribute("SecretStage") == 2 or tonum
         if #recorded == 0 and (os.clock() - lastListenTime) > 3 then
             local boxPos = fPosOf(boxPrompt or kotakMuzik:FindFirstChild("Box") or kotakMuzik)
             if boxPos and boxPrompt then
-                fMoveTo(boxPos + Vector3.new(0, 1, 0), 0.35)
+                fMoveToInteraction(boxPrompt, boxPos)
                 fFirePrompt(boxPrompt)
                 lastListenTime = os.clock()
             end
@@ -2219,9 +2252,8 @@ while KKG.farm == token and (Workspace:GetAttribute("SecretStage") == 2 or tonum
             local pos = fPosOf(prompt or keys[keyIndex])
             if not prompt or not pos then return "hilang" end
 
-            local root = fRoot()
-            if not root or (root.Position - pos).Magnitude > PROXIMITY_PROMPT_RADIUS then
-                fMoveTo(pos + Vector3.new(0, 1, 0), 0.35)
+            if not fMoveToInteraction(prompt, pos) then
+                return "hilang"
             end
 
             for _ = 1, 3 do
@@ -2381,6 +2413,7 @@ local function fTriggerRun(mode)
 KKG.moveId = KKG.moveId + 1
 KKG.farm = nil
 KKG.mode = nil
+restoreInteractionDistances()
 
 local key = {}
 KKG.farm = key
@@ -2390,6 +2423,7 @@ syncAutoToggles(mode)
 task.spawn(function()
     local prevNoclip = State.Noclip
     State.Noclip = true
+    pcall(clampAllInteractionDistances)
 
     local ok, err = pcall(function()
         if mode == "ending" then
@@ -2407,6 +2441,7 @@ task.spawn(function()
     if KKG.farm == key then
         KKG.farm = nil
         KKG.mode = nil
+        restoreInteractionDistances()
         syncAutoToggles(nil)
     end
 end)
@@ -2440,6 +2475,7 @@ elseif KKG.mode == "ending" then
 KKG.moveId = KKG.moveId + 1
 KKG.farm = nil
 KKG.mode = nil
+restoreInteractionDistances()
 syncAutoToggles(nil)
 end
 end
@@ -2456,6 +2492,7 @@ elseif KKG.mode == "secret" then
 KKG.moveId = KKG.moveId + 1
 KKG.farm = nil
 KKG.mode = nil
+restoreInteractionDistances()
 syncAutoToggles(nil)
 end
 end
@@ -2499,4 +2536,5 @@ Window:Build()
 
 LocalPlayer.CharacterRemoving:Connect(function()
 clearEsp()
+restoreInteractionDistances()
 end)
