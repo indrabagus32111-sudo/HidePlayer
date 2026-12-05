@@ -1415,6 +1415,7 @@ while KKG.farm and KKG.moveId == id and (os.clock() - t0) < limit do
     end
     local dt = math.min(RunService.Heartbeat:Wait(), KKG.moveStep)
     root.AssemblyLinearVelocity = Vector3.zero
+    local stepDist = math.min(mag, KKG.moveSpeed * dt)
     root.CFrame = CFrame.new(root.Position + diff.Unit * stepDist) * (root.CFrame - root.CFrame.Position)
 end
 return false
