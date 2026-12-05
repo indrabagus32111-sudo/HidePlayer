@@ -179,7 +179,6 @@ pcall(function()
 end)  
 
 return guiEnabled and buttonVisible
-
 end
 
 local function updateCutsceneMonitor()
@@ -196,7 +195,6 @@ elseif CutsceneMonitor.Seen and CutsceneMonitor.LastActive then
     CutsceneMonitor.LastActive = false  
     CutsceneMonitor.FinishedAt = os.clock()  
 end
-
 end
 
 local function resetCutsceneMonitor()
@@ -246,7 +244,6 @@ end
 
 CutsceneMonitor.Armed = false  
 return false
-
 end
 
 local function triggerSkipCutscene()
@@ -281,7 +278,6 @@ if visible and active and typeof(getconnections) == "function" then
 end  
 
 return false
-
 end
 
 local skipTimer = 0
@@ -299,7 +295,6 @@ if State.AutoSkip then
         pcall(triggerSkipCutscene)  
     end  
 end
-
 end)
 
 local function cleanText(value)
@@ -536,7 +531,6 @@ local anchor = getAnchor(object)
         Color = color  
     }  
 end)
-
 end
 
 local KeyColors = {
@@ -632,7 +626,6 @@ if ok and col then
     return col, cname  
 end  
 return defaultColor, nil
-
 end
 
 local function getKeyColor(prompt)
@@ -759,7 +752,6 @@ for d in pairs(Index.passText) do
     return fallbackText  
 end)  
 return ok and found or nil
-
 end
 
 local function addUnique(list, item)
@@ -836,7 +828,6 @@ if lower:find("keypad", 1, true)
         end  
     end  
 end)
-
 end
 
 local function scanWorkspace()
@@ -959,7 +950,6 @@ if secretRemote and secretRemote:IsA("RemoteEvent") then
         end)  
     end)  
 end
-
 end)
 
 task.spawn(function()
@@ -978,7 +968,7 @@ if State.EspKey then
                     end  
                     local label = name .. " [" .. getDistance(position) .. "m]"  
                     if NextKeyName and colorName and colorName:lower() == NextKeyName:lower() then  
-                        label = label .. " - NEXT"  
+                        label = label .. " NEXT"  
                         color = Color3.fromRGB(255, 40, 120)  
                     end  
                     used[prompt] = true  
@@ -1113,7 +1103,7 @@ if State.EspKey then
                         end  
                     end  
                     if lit then  
-                        label = label .. " - LIT"  
+                        label = label .. " LIT"  
                         color = Color3.fromRGB(60, 255, 60)  
                     end  
                     used[prompt] = true  
@@ -1198,7 +1188,6 @@ if State.EspKey then
 
     task.wait(math.clamp(tonumber(State.UpdateDelay) or 0.5, 0.1, 5))  
 end
-
 end)
 
 local function addEspToggle(title, stateKey)
@@ -1430,7 +1419,6 @@ while KKG.farm and KKG.moveId == id and (os.clock() - t0) < limit do
     root.CFrame = CFrame.new(root.Position + diff.Unit * stepDist) * (root.CFrame - root.CFrame.Position)  
 end  
 return false
-
 end
 
 local function fFirePrompt(prompt)
@@ -1452,7 +1440,6 @@ pcall(function()
     end  
 end)  
 return fired
-
 end
 
 local player = LocalPlayer
@@ -1461,28 +1448,51 @@ local function getHrp()
 return fRoot()
 end
 
-local CLICK_DETECTOR_RADIUS = 0.5
-local CLICK_DETECTOR_EPSILON = 0.001
+local CLICK_DETECTOR_RADIUS = 1000
+local clampedClickDetectors = setmetatable({}, {__mode = "k"})
 
 local function isKeyName(name)
 return tostring(name or ""):lower():find("key", 1, true) ~= nil
 end
 
 local function getClickDetectorPart(detector)
-if not detector then return nil end
-local part = detector.Parent
-if part and part:IsA("BasePart") then
-return part
+if not detector or not detector.Parent then
+return nil
 end
-return detector:FindFirstAncestorWhichIsA("BasePart")
+
+local parent = detector.Parent  
+if parent:IsA("BasePart") then  
+    return parent  
+end  
+
+if parent:IsA("Model") then  
+    return parent.PrimaryPart or parent:FindFirstChildWhichIsA("BasePart", true)  
+end  
+
+return parent:FindFirstAncestorWhichIsA("BasePart")
 end
 
 local function clampClickDetectorDistance(detector)
 if not detector or not detector:IsA("ClickDetector") then
 return
 end
-pcall(function()
-detector.MaxActivationDistance = CLICK_DETECTOR_RADIUS
+
+pcall(function()  
+    detector.MaxActivationDistance = CLICK_DETECTOR_RADIUS  
+end)  
+
+if clampedClickDetectors[detector] then  
+    return  
+end  
+
+clampedClickDetectors[detector] = true  
+
+pcall(function()  
+    detector:GetPropertyChangedSignal("MaxActivationDistance"):Connect(function()  
+        pcall(function()  
+            detector.MaxActivationDistance = CLICK_DETECTOR_RADIUS  
+        end)  
+    end)  
 end)
 end
 
@@ -1490,15 +1500,20 @@ local function isClickDetectorInRange(detector, part)
 if not detector or not detector.Parent or not part or not part.Parent then
 return false
 end
-local hrp = getHrp()
-if not hrp then
-return false
-end
+
+local hrp = getHrp()  
+if not hrp or not hrp.Parent then  
+    return false  
+end  
 
 clampClickDetectorDistance(detector)  
-local distance = (part.Position - hrp.Position).Magnitude  
-return distance <= CLICK_DETECTOR_RADIUS + CLICK_DETECTOR_EPSILON
 
+local distance = (hrp.Position - part.Position).Magnitude  
+if distance > CLICK_DETECTOR_RADIUS then  
+    return false  
+end  
+
+return true
 end
 
 for _, descendant in ipairs(Workspace:GetDescendants()) do
@@ -1514,98 +1529,105 @@ end
 end)
 
 local function nearby(radius)
-local result = { prompts = {}, clicks = {} }
+local result = {prompts = {}, clicks = {}}
 local hrp = getHrp()
-if not hrp then return result end
+if not hrp then
+return result
+end
 
 local promptRadius = math.max(tonumber(radius) or 12, 0)  
+
 for _, inst in ipairs(Workspace:GetDescendants()) do  
     if inst:IsA("ProximityPrompt") then  
         local part = inst.Parent  
         if part and not part:IsA("BasePart") then  
             part = inst:FindFirstAncestorWhichIsA("BasePart")  
         end  
+
         if part and (part.Position - hrp.Position).Magnitude <= promptRadius then  
-            table.insert(result.prompts, { inst = inst })  
+            table.insert(result.prompts, {inst = inst})  
         end  
     elseif inst:IsA("ClickDetector") then  
         local part = getClickDetectorPart(inst)  
         clampClickDetectorDistance(inst)  
+
         if part and isClickDetectorInRange(inst, part) then  
-            table.insert(result.clicks, { inst = inst, part = part })  
+            table.insert(result.clicks, {inst = inst, part = part})  
         end  
     end  
 end  
 
 return result
-
 end
 
 local function firePrompt(pp)
-if not pp or not pp.Parent then return end
-pcall(function() pp.HoldDuration = 0 end)
-pcall(function() pp.RequiresLineOfSight = false end)
-pcall(function() pp.MaxActivationDistance = math.max(pp.MaxActivationDistance, 30) end)
-if type(fireproximityprompt) == "function" then
-pcall(fireproximityprompt, pp)
-else
-pcall(function()
-pp:InputHoldBegin()
-task.wait(0.1)
-pp:InputHoldEnd()
-end)
+if not pp or not pp.Parent then
+return
 end
+
+pcall(function()  
+    pp.HoldDuration = 0  
+end)  
+
+pcall(function()  
+    pp.RequiresLineOfSight = false  
+end)  
+
+pcall(function()  
+    pp.MaxActivationDistance = math.max(pp.MaxActivationDistance, 30)  
+end)  
+
+if type(fireproximityprompt) == "function" then  
+    pcall(fireproximityprompt, pp)  
+else  
+    pcall(function()  
+        pp:InputHoldBegin()  
+        task.wait(0.1)  
+        pp:InputHoldEnd()  
+    end)  
+end
+end
+
+local function fireClickDetector(detector)
+if type(fireclickdetector) == "function" then
+pcall(fireclickdetector, detector)
+return true
+end
+if type(getconnections) == "function" then
+local connections = getconnections(detector.MouseClick)
+if connections then
+for _, conn in ipairs(connections) do
+pcall(function() conn:Fire(LocalPlayer) end)
+end
+return true
+end
+end
+return false
 end
 
 local function fireNearby(radius)
-local r = nearby(radius)
-local n = 0
-for _, e in ipairs(r.prompts) do
-if e.inst and e.inst.Parent and e.inst.Enabled then
-firePrompt(e.inst)
-n = n + 1
-end
-end
-if type(fireclickdetector) == "function" then
-for _, e in ipairs(r.clicks) do
-if e.inst and e.inst.Parent then
-pcall(fireclickdetector, e.inst)
-n = n + 1
-end
-end
-end
-return n
-end
+local result = nearby(radius)
+local count = 0
 
-local function keyToolCount()
-local n = 0
-local bp = player:FindFirstChildOfClass("Backpack")
-local c = player.Character
-if bp then
-for _, t in ipairs(bp:GetChildren()) do
-if t:IsA("Tool") and isKeyName(t.Name:lower()) then n = n + 1 end
-end
-end
-if c then
-for _, t in ipairs(c:GetChildren()) do
-if t:IsA("Tool") and isKeyName(t.Name:lower()) then n = n + 1 end
-end
-end
-return n
-end
+for _, entry in ipairs(result.prompts) do  
+    if entry.inst and entry.inst.Parent and entry.inst.Enabled then  
+        firePrompt(entry.inst)  
+        count += 1  
+    end  
+end  
 
-local function useKeyTools()
-local bp = player:FindFirstChildOfClass("Backpack")
-local hum = getHum()
-if not bp or not hum then return end
-for _, t in ipairs(bp:GetChildren()) do
-if t:IsA("Tool") and isKeyName(t.Name:lower()) then
-pcall(function() hum:EquipTool(t) end)
-task.wait(0.15)
-pcall(function() t:Activate() end)
-task.wait(0.15)
-end
-end
+for _, entry in ipairs(result.clicks) do  
+    local detector = entry.inst  
+    local part = entry.part  
+
+    if isClickDetectorInRange(detector, part) then  
+        if fireClickDetector(detector) then  
+            count += 1  
+        end  
+    end  
+end  
+
+return count
 end
 
 local function trigger(obj, part, radius)
@@ -1616,8 +1638,11 @@ local pp = obj:IsA("ProximityPrompt") and obj or obj:FindFirstChildWhichIsA("Pro
 if pp then firePrompt(pp) end  
 
 local cd = obj:FindFirstChildWhichIsA("ClickDetector", true)  
-if cd and type(fireclickdetector) == "function" then  
-    pcall(fireclickdetector, cd)  
+if cd then  
+    local cdPart = getClickDetectorPart(cd)  
+    if cdPart and isClickDetectorInRange(cd, cdPart) then  
+        fireClickDetector(cd)  
+    end  
 end  
 
 if firetouchinterest and hrp and part then  
@@ -1629,7 +1654,6 @@ if firetouchinterest and hrp and part then
 end  
 
 fireNearby(radius)
-
 end
 
 local function getKeyTouchPart(target, prompt)
@@ -1680,7 +1704,6 @@ else
     task.wait(waitTime or 0.7)  
 end  
 return true
-
 end
 
 local function fGetPasscodeDigits()
@@ -1756,7 +1779,6 @@ for _, prompt in ipairs(Tracked.Keys) do
 end  
 
 return data
-
 end
 
 local function fGetLocksRemaining()
@@ -1772,6 +1794,23 @@ if container then
 for _, child in ipairs(container:GetChildren()) do
 if child:IsA("Tool") then
 total = total + 1
+end
+end
+end
+end
+return total
+end
+
+local function keyToolCount()
+local total = 0
+for _, container in ipairs({ LocalPlayer:FindFirstChild("Backpack"), LocalPlayer.Character }) do
+if container then
+for _, child in ipairs(container:GetChildren()) do
+if child:IsA("Tool") then
+local name = child.Name:lower()
+if name:find("key") or child:GetAttribute("KeyColor") then
+total = total + 1
+end
 end
 end
 end
@@ -1804,7 +1843,6 @@ for _, container in ipairs({ LocalPlayer:FindFirstChild("Backpack"), LocalPlayer
     end  
 end  
 return false
-
 end
 
 local function findSubmitPasscodeRemote()
@@ -1909,7 +1947,6 @@ for attempt = 1, 6 do
 end  
 
 return isCollected()
-
 end
 
 local function fAutoEndingJob(jobKey)
@@ -1927,33 +1964,31 @@ local unlocked = {}
 for _, entry in ipairs(data.keys) do  
     if KKG.farm ~= jobKey then return end  
     local color = entry.color  
-    if color and unlocked[color] then  
-        continue  
-    end  
+    if color and not unlocked[color] then
+        local pickedUp = collectKeyEntry(entry, jobKey)  
+        if KKG.farm ~= jobKey then return end  
 
-    local pickedUp = collectKeyEntry(entry, jobKey)  
-    if KKG.farm ~= jobKey then return end  
-
-    if pickedUp and color then  
-        local currentData = fScanPuzzleData()  
-        local lockPrompt = data.locks[color] or currentData.locks[color]  
-        local lockPos = lockPrompt and fPosOf(lockPrompt)  
-        if lockPrompt and lockPos then  
-            local targetLockPos = lockPos + Vector3.new(0, 1, -2.5)  
-            fMoveTo(targetLockPos, 1.7)  
-            local prevRem = fGetLocksRemaining()  
-            for _ = 1, 4 do  
-                if KKG.farm ~= jobKey then return end  
-                fFirePrompt(lockPrompt)  
-                task.wait(0.3)  
-                if fGetLocksRemaining() < prevRem then  
-                    break  
+        if pickedUp and color then  
+            local currentData = fScanPuzzleData()  
+            local lockPrompt = data.locks[color] or currentData.locks[color]  
+            local lockPos = lockPrompt and fPosOf(lockPrompt)  
+            if lockPrompt and lockPos then  
+                local targetLockPos = lockPos + Vector3.new(0, 1, -2.5)  
+                fMoveTo(targetLockPos, 1.7)  
+                local prevRem = fGetLocksRemaining()  
+                for _ = 1, 4 do  
+                    if KKG.farm ~= jobKey then return end  
+                    fFirePrompt(lockPrompt)  
+                    task.wait(0.3)  
+                    if fGetLocksRemaining() < prevRem then  
+                        break  
+                    end  
+                    fMoveTo(targetLockPos, 1.4)  
                 end  
-                fMoveTo(targetLockPos, 1.4)  
+                unlocked[color] = true  
             end  
-            unlocked[color] = true  
         end  
-    end  
+    end
 end  
 
 if fGetLocksRemaining() > 0 then  
@@ -2002,7 +2037,6 @@ if KKG.farm == jobKey then
         end  
     end  
 end
-
 end
 
 local function runAutoPlayMusic(token)
@@ -2168,7 +2202,6 @@ while KKG.farm == token and (Workspace:GetAttribute("SecretStage") == 2 or tonum
         waitUntil(areAllKeysStopped, 3)  
     end  
 end
-
 end
 
 local function fAutoSecretJob(jobKey)
@@ -2280,7 +2313,6 @@ while active() and (os.clock() - tStart) < 150 do
         break  
     end  
 end
-
 end
 
 local function fTriggerRun(mode)
@@ -2316,7 +2348,6 @@ task.spawn(function()
         syncAutoToggles(nil)  
     end  
 end)
-
 end
 
 local AutoTab = Window:AddTab({
