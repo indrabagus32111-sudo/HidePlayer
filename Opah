@@ -858,7 +858,7 @@ scanPasscodeObjects()
 local Window = Library:Window({
 Title = "Suki Hub",
 Subtitle = "Malam bersama OPAH",
-Discord = "",
+Discord = "https://discord.gg/5yUeQTSxG",
 Logo = "rbxassetid://99822358250705"
 })
 
