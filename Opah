@@ -16,6 +16,7 @@ end
 local allowedPlaceIds = {
 [91246277860636] = true,
 [101051454784523] = true,
+[120152307944770] = true,
 }
 
 if not allowedPlaceIds[game.PlaceId] then
