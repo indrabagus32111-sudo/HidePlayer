@@ -60,14 +60,6 @@ Duration = 5
 end)
 end
 
-local function checkSurvivalEventTab()
-if not isSurvivalEventPlace() then
-notifyEventMapRequired()
-return false
-end
-return true
-end
-
 local FolderName = "OpahX"
 local ConfigPath = FolderName .. "/OpahHelper.json"
 
@@ -889,9 +881,161 @@ Logo = "rbxassetid://99822358250705"
 
 Window:SetBackgroundImage("rbxassetid://99822358250705", 0.3)
 
+local TabButtons = {}
+local LastVisitedTabButton = nil
+local isRevertingTab = false
+
+local function getGuiButtonFromTabObject(tabObj)
+if typeof(tabObj) == "Instance" and (tabObj:IsA("GuiButton") or tabObj:IsA("GuiObject")) then
+if tabObj:IsA("GuiButton") then
+return tabObj
+end
+return tabObj:FindFirstChildWhichIsA("GuiButton", true)
+end
+if type(tabObj) == "table" then
+for _, key in ipairs({ "Button", "TabButton", "Instance", "Frame", "Holder", "Root" }) do
+local v = tabObj[key]
+if typeof(v) == "Instance" then
+if v:IsA("GuiButton") then
+return v
+end
+local btn = v:FindFirstChildWhichIsA("GuiButton", true)
+if btn then
+return btn
+end
+end
+end
+end
+return nil
+end
+
+local function fireGuiButton(btn)
+if not btn or not btn:IsA("GuiButton") then
+return
+end
+if typeof(getconnections) == "function" then
+local fired = false
+for _, signal in ipairs({ btn.MouseButton1Click, btn.Activated, btn.MouseButton1Down }) do
+pcall(function()
+for _, conn in ipairs(getconnections(signal)) do
+pcall(function()
+conn:Fire()
+fired = true
+end)
+end
+end)
+end
+if fired then
+return
+end
+end
+pcall(function()
+if btn.Activated then
+btn.Activated:Fire()
+end
+end)
+end
+
+local function findTabButtonByName(tabName)
+local target = cleanText(tabName):lower()
+if TabButtons[target] and TabButtons[target].Parent then
+return TabButtons[target]
+end
+for _, root in ipairs({ CoreGui, PlayerGui }) do
+for _, obj in ipairs(root:GetDescendants()) do
+if obj:IsA("GuiButton") then
+if cleanText(obj.Name):lower() == target then
+return obj
+end
+for _, desc in ipairs(obj:GetDescendants()) do
+if (desc:IsA("TextLabel") or desc:IsA("TextButton")) and cleanText(desc.Text):lower() == target then
+return obj
+end
+end
+end
+end
+end
+return nil
+end
+
+local function recordVisitedTab(tabName)
+if isRevertingTab then
+return
+end
+if cleanText(tabName):lower() == "event" then
+return
+end
+local btn = findTabButtonByName(tabName)
+if btn then
+LastVisitedTabButton = btn
+end
+end
+
+local function hookTabButtonGuard(btn, tabName)
+if not btn or not btn:IsA("GuiButton") or btn:GetAttribute("EventGuardHooked") then
+return
+end
+btn:SetAttribute("EventGuardHooked", true)
+TabButtons[cleanText(tabName):lower()] = btn
+
+if cleanText(tabName):lower() == "event" then
+btn.MouseButton1Down:Connect(function()
+if isRevertingTab then
+return
+end
+if not isSurvivalEventPlace() then
+notifyEventMapRequired()
+if LastVisitedTabButton and LastVisitedTabButton.Parent then
+isRevertingTab = true
+task.defer(function()
+fireGuiButton(LastVisitedTabButton)
+task.wait(0.05)
+isRevertingTab = false
+end)
+end
+end
+end)
+
+btn.MouseButton1Click:Connect(function()
+if isRevertingTab then
+return
+end
+if not isSurvivalEventPlace() then
+notifyEventMapRequired()
+if LastVisitedTabButton and LastVisitedTabButton.Parent then
+isRevertingTab = true
+task.defer(function()
+fireGuiButton(LastVisitedTabButton)
+task.wait(0.05)
+isRevertingTab = false
+end)
+end
+end
+end)
+else
+btn.MouseButton1Click:Connect(function()
+if not isRevertingTab then
+LastVisitedTabButton = btn
+end
+end)
+end
+end
+
+local function hookAllTabButtons()
+for _, name in ipairs({ "ESP", "Player", "Auto", "Event", "Settings" }) do
+local btn = findTabButtonByName(name)
+if btn then
+hookTabButtonGuard(btn, name)
+end
+end
+end
+
 local EspTab = Window:AddTab({
 Name = "ESP",
-Icon = "rbxassetid://10723346959"
+Icon = "rbxassetid://10723346959",
+Callback = function()
+recordVisitedTab("ESP")
+end
 })
 
 local EspSection = EspTab:AddSection("ESP & Passcode", true)
@@ -1238,7 +1382,10 @@ addEspToggle("ESP Player", "EspPlayer")
 
 local PlayerTab = Window:AddTab({
 Name = "Player",
-Icon = "rbxassetid://10747373176"
+Icon = "rbxassetid://10747373176",
+Callback = function()
+recordVisitedTab("Player")
+end
 })
 
 local PlayerSection = PlayerTab:AddSection("Player", true)
@@ -2473,7 +2620,10 @@ end
 
 local AutoTab = Window:AddTab({
 Name = "Auto",
-Icon = "rbxassetid://10709782230"
+Icon = "rbxassetid://10709782230",
+Callback = function()
+recordVisitedTab("Auto")
+end
 })
 
 local AutoSection = AutoTab:AddSection("Auto", true)
@@ -2524,51 +2674,15 @@ end
 
 local EventTab = Window:AddTab({
 Name = "Event",
-Icon = "rbxassetid://10723407389",
-Callback = function()
-checkSurvivalEventTab()
-end
+Icon = "rbxassetid://10723407389"
 })
-
-local EventSection = EventTab:AddSection("Survival Event", true)
-
-local eventStatusParagraph = EventSection:AddParagraph({
-Title = "Event Place Detector",
-Content = isSurvivalEventPlace() and "Detected: Survival Event Place (120152307944770)" or "Not in Survival Event Place (120152307944770)"
-})
-
-EventSection:AddButton({
-Title = "Detect Survival Event Place",
-Callback = function()
-local ok = checkSurvivalEventTab()
-if eventStatusParagraph and type(eventStatusParagraph.SetContent) == "function" then
-pcall(function()
-eventStatusParagraph:SetContent(ok and "Detected: Survival Event Place (120152307944770)" or "Not in Survival Event Place (120152307944770)")
-end)
-end
-end
-})
-
-task.defer(function()
-for _, obj in ipairs(CoreGui:GetDescendants()) do
-if (obj:IsA("TextButton") or obj:IsA("ImageButton")) and cleanText(obj.Text) == "Event" then
-obj.MouseButton1Click:Connect(function()
-checkSurvivalEventTab()
-end)
-end
-end
-for _, obj in ipairs(PlayerGui:GetDescendants()) do
-if (obj:IsA("TextButton") or obj:IsA("ImageButton")) and cleanText(obj.Text) == "Event" then
-obj.MouseButton1Click:Connect(function()
-checkSurvivalEventTab()
-end)
-end
-end
-end)
 
 local SettingsTab = Window:AddTab({
 Name = "Settings",
-Icon = "rbxassetid://10734950309"
+Icon = "rbxassetid://10734950309",
+Callback = function()
+recordVisitedTab("Settings")
+end
 })
 
 local SettingsSection = SettingsTab:AddSection("Settings", true)
@@ -2601,6 +2715,13 @@ end
 })
 
 Window:Build()
+
+task.defer(function()
+hookAllTabButtons()
+if not LastVisitedTabButton then
+LastVisitedTabButton = findTabButtonByName("ESP")
+end
+end)
 
 LocalPlayer.CharacterRemoving:Connect(function()
 clearEsp()
