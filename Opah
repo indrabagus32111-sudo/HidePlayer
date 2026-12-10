@@ -13,24 +13,6 @@ if not game:IsLoaded() then
 game.Loaded:Wait()
 end
 
-local allowedPlaceIds = {
-[91246277860636] = true,
-[101051454784523] = true,
-[120152307944770] = true,
-}
-
-if not allowedPlaceIds[game.PlaceId] then
-pcall(function()
-game:GetService("StarterGui"):SetCore("SendNotification", {
-Title = "Suki Hub",
-Text = "This script can only be used at Night with OPAH",
-Duration = 5
-})
-end)
-warn("This script can only be used at Night with OPAH")
-return
-end
-
 local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
 local HttpService = game:GetService("HttpService")
@@ -44,20 +26,89 @@ local Lighting = game:GetService("Lighting")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
+local Window
+
+local function sukiNotify(title, text, duration)
+local nTitle = tostring(title or "Suki Hub")
+local nText = tostring(text or "")
+local nDuration = tonumber(duration) or 5
+
+local handled = false
+if Window then
+for _, methodName in ipairs({ "Notify", "Notification", "SendNotification", "AddNotification", "Alert" }) do
+local fn = Window[methodName]
+if type(fn) == "function" then
+local ok = pcall(fn, Window, {
+Title = nTitle,
+Text = nText,
+Content = nText,
+Description = nText,
+Duration = nDuration
+})
+if not ok then
+ok = pcall(fn, Window, nTitle, nText, nDuration)
+end
+if not ok then
+ok = pcall(fn, Window, nText, nDuration)
+end
+if ok then
+handled = true
+break
+end
+end
+end
+end
+
+if not handled and Library then
+for _, methodName in ipairs({ "Notify", "Notification", "SendNotification", "AddNotification", "Alert" }) do
+local fn = Library[methodName]
+if type(fn) == "function" then
+local ok = pcall(fn, Library, {
+Title = nTitle,
+Text = nText,
+Content = nText,
+Description = nText,
+Duration = nDuration
+})
+if not ok then
+ok = pcall(fn, Library, nTitle, nText, nDuration)
+end
+if not ok then
+ok = pcall(fn, Library, nText, nDuration)
+end
+if ok then
+handled = true
+break
+end
+end
+end
+end
+
+pcall(function()
+game:GetService("StarterGui"):SetCore("SendNotification", {
+Title = nTitle,
+Text = nText,
+Duration = nDuration
+})
+end)
+end
+
+local allowedPlaceIds = {
+[91246277860636] = true,
+[101051454784523] = true,
+[120152307944770] = true,
+}
+
+if not allowedPlaceIds[game.PlaceId] then
+sukiNotify("Suki Hub", "This script can only be used at Night with OPAH", 5)
+warn("This script can only be used at Night with OPAH")
+return
+end
+
 local SURVIVAL_EVENT_PLACE_ID = 120152307944770
 
 local function isSurvivalEventPlace()
 return game.PlaceId == SURVIVAL_EVENT_PLACE_ID
-end
-
-local function notifyEventMapRequired()
-pcall(function()
-game:GetService("StarterGui"):SetCore("SendNotification", {
-Title = "Suki Hub",
-Text = "Go to the survival event",
-Duration = 5
-})
-end)
 end
 
 local FolderName = "OpahX"
@@ -872,7 +923,7 @@ PlayerGui.DescendantAdded:Connect(indexPassObject)
 task.spawn(scanWorkspace)
 scanPasscodeObjects()
 
-local Window = Library:Window({
+Window = Library:Window({
 Title = "Suki Hub",
 Subtitle = "Malam bersama OPAH",
 Discord = "discord.gg/5yUeQTSxG",
@@ -881,27 +932,51 @@ Logo = "rbxassetid://99822358250705"
 
 Window:SetBackgroundImage("rbxassetid://99822358250705", 0.3)
 
-local TabButtons = {}
-local LastVisitedTabButton = nil
+local TabRegistry = {}
+local lastVisitedTab = nil
+local currentActiveTab = nil
 local isRevertingTab = false
 
-local function getGuiButtonFromTabObject(tabObj)
-if typeof(tabObj) == "Instance" and (tabObj:IsA("GuiButton") or tabObj:IsA("GuiObject")) then
-if tabObj:IsA("GuiButton") then
-return tabObj
+local function activateTabObject(tabObj)
+if not tabObj then
+return false
 end
-return tabObj:FindFirstChildWhichIsA("GuiButton", true)
+for _, methodName in ipairs({ "Select", "Activate", "Open", "Show", "Switch", "SetActive" }) do
+local fn = tabObj[methodName]
+if type(fn) == "function" then
+local ok = pcall(fn, tabObj)
+if ok then
+return true
 end
-if type(tabObj) == "table" then
-for _, key in ipairs({ "Button", "TabButton", "Instance", "Frame", "Holder", "Root" }) do
-local v = tabObj[key]
-if typeof(v) == "Instance" then
-if v:IsA("GuiButton") then
-return v
 end
-local btn = v:FindFirstChildWhichIsA("GuiButton", true)
-if btn then
-return btn
+end
+if Window then
+for _, methodName in ipairs({ "SelectTab", "SwitchTab", "SetTab", "OpenTab", "ActivateTab" }) do
+local fn = Window[methodName]
+if type(fn) == "function" then
+local ok = pcall(fn, Window, tabObj)
+if ok then
+return true
+end
+end
+end
+end
+return false
+end
+
+local function findTabButton(tabName)
+local target = cleanText(tabName):lower()
+for _, root in ipairs({ CoreGui, PlayerGui }) do
+for _, obj in ipairs(root:GetDescendants()) do
+if obj:IsA("GuiButton") then
+local btnText = cleanText(obj.Text):lower()
+local btnName = cleanText(obj.Name):lower()
+if btnText == target or btnName == target then
+return obj
+end
+local lbl = obj:FindFirstChildWhichIsA("TextLabel", true)
+if lbl and cleanText(lbl.Text):lower() == target then
+return obj
 end
 end
 end
@@ -909,134 +984,84 @@ end
 return nil
 end
 
-local function fireGuiButton(btn)
-if not btn or not btn:IsA("GuiButton") then
-return
+local function fireTabButton(btn)
+if not btn or not btn.Parent then
+return false
 end
-if typeof(getconnections) == "function" then
 local fired = false
-for _, signal in ipairs({ btn.MouseButton1Click, btn.Activated, btn.MouseButton1Down }) do
-pcall(function()
-for _, conn in ipairs(getconnections(signal)) do
+if typeof(getconnections) == "function" then
+for _, evName in ipairs({ "MouseButton1Click", "Activated", "MouseButton1Down" }) do
+local ok, conns = pcall(getconnections, btn[evName])
+if ok and type(conns) == "table" and #conns > 0 then
+for _, conn in ipairs(conns) do
 pcall(function()
 conn:Fire()
 fired = true
 end)
 end
-end)
-end
-if fired then
-return
 end
 end
-pcall(function()
-if btn.Activated then
-btn.Activated:Fire()
 end
-end)
+return fired
 end
 
-local function findTabButtonByName(tabName)
-local target = cleanText(tabName):lower()
-if TabButtons[target] and TabButtons[target].Parent then
-return TabButtons[target]
-end
-for _, root in ipairs({ CoreGui, PlayerGui }) do
-for _, obj in ipairs(root:GetDescendants()) do
-if obj:IsA("GuiButton") then
-if cleanText(obj.Name):lower() == target then
-return obj
-end
-for _, desc in ipairs(obj:GetDescendants()) do
-if (desc:IsA("TextLabel") or desc:IsA("TextButton")) and cleanText(desc.Text):lower() == target then
-return obj
-end
-end
-end
-end
-end
-return nil
-end
-
-local function recordVisitedTab(tabName)
-if isRevertingTab then
+local function revertToLastVisitedTab()
+if not lastVisitedTab or lastVisitedTab.Name == "Event" then
 return
 end
-if cleanText(tabName):lower() == "event" then
-return
-end
-local btn = findTabButtonByName(tabName)
-if btn then
-LastVisitedTabButton = btn
-end
-end
-
-local function hookTabButtonGuard(btn, tabName)
-if not btn or not btn:IsA("GuiButton") or btn:GetAttribute("EventGuardHooked") then
-return
-end
-btn:SetAttribute("EventGuardHooked", true)
-TabButtons[cleanText(tabName):lower()] = btn
-
-if cleanText(tabName):lower() == "event" then
-btn.MouseButton1Down:Connect(function()
-if isRevertingTab then
-return
-end
-if not isSurvivalEventPlace() then
-notifyEventMapRequired()
-if LastVisitedTabButton and LastVisitedTabButton.Parent then
 isRevertingTab = true
+activateTabObject(lastVisitedTab.Tab)
+local btn = findTabButton(lastVisitedTab.Name)
+if btn then
+fireTabButton(btn)
+end
 task.defer(function()
-fireGuiButton(LastVisitedTabButton)
-task.wait(0.05)
 isRevertingTab = false
 end)
 end
-end
-end)
 
-btn.MouseButton1Click:Connect(function()
+local function createGuardedTab(opts)
+local tabName = opts.Name
+local originalCallback = opts.Callback
+opts.Callback = function(...)
 if isRevertingTab then
 return
 end
-if not isSurvivalEventPlace() then
-notifyEventMapRequired()
-if LastVisitedTabButton and LastVisitedTabButton.Parent then
-isRevertingTab = true
-task.defer(function()
-fireGuiButton(LastVisitedTabButton)
-task.wait(0.05)
-isRevertingTab = false
-end)
+if tabName == "Event" and not isSurvivalEventPlace() then
+sukiNotify("Suki Hub", "Go to the survival event", 5)
+revertToLastVisitedTab()
+return
 end
+if tabName ~= "Event" then
+lastVisitedTab = {
+Name = tabName,
+Tab = TabRegistry[tabName]
+}
 end
-end)
-else
-btn.MouseButton1Click:Connect(function()
-if not isRevertingTab then
-LastVisitedTabButton = btn
-end
-end)
+currentActiveTab = tabName
+if type(originalCallback) == "function" then
+return originalCallback(...)
 end
 end
 
-local function hookAllTabButtons()
-for _, name in ipairs({ "ESP", "Player", "Auto", "Event", "Settings" }) do
-local btn = findTabButtonByName(name)
-if btn then
-hookTabButtonGuard(btn, name)
+local tabObj = Window:AddTab(opts)
+TabRegistry[tabName] = tabObj
+if lastVisitedTab and lastVisitedTab.Name == tabName then
+lastVisitedTab.Tab = tabObj
 end
-end
+return tabObj
 end
 
-local EspTab = Window:AddTab({
+local EspTab = createGuardedTab({
 Name = "ESP",
-Icon = "rbxassetid://10723346959",
-Callback = function()
-recordVisitedTab("ESP")
-end
+Icon = "rbxassetid://10723346959"
 })
+
+lastVisitedTab = {
+Name = "ESP",
+Tab = EspTab
+}
+currentActiveTab = "ESP"
 
 local EspSection = EspTab:AddSection("ESP & Passcode", true)
 
@@ -1380,12 +1405,9 @@ addEspToggle("ESP Secret (Lamps + Box + Photo)", "EspLamp")
 addEspToggle("ESP Opah", "EspOpah")
 addEspToggle("ESP Player", "EspPlayer")
 
-local PlayerTab = Window:AddTab({
+local PlayerTab = createGuardedTab({
 Name = "Player",
-Icon = "rbxassetid://10747373176",
-Callback = function()
-recordVisitedTab("Player")
-end
+Icon = "rbxassetid://10747373176"
 })
 
 local PlayerSection = PlayerTab:AddSection("Player", true)
@@ -2618,12 +2640,9 @@ end
 end)
 end
 
-local AutoTab = Window:AddTab({
+local AutoTab = createGuardedTab({
 Name = "Auto",
-Icon = "rbxassetid://10709782230",
-Callback = function()
-recordVisitedTab("Auto")
-end
+Icon = "rbxassetid://10709782230"
 })
 
 local AutoSection = AutoTab:AddSection("Auto", true)
@@ -2672,17 +2691,14 @@ end
 end
 })
 
-local EventTab = Window:AddTab({
+local EventTab = createGuardedTab({
 Name = "Event",
 Icon = "rbxassetid://10723407389"
 })
 
-local SettingsTab = Window:AddTab({
+local SettingsTab = createGuardedTab({
 Name = "Settings",
-Icon = "rbxassetid://10734950309",
-Callback = function()
-recordVisitedTab("Settings")
-end
+Icon = "rbxassetid://10734950309"
 })
 
 local SettingsSection = SettingsTab:AddSection("Settings", true)
@@ -2714,14 +2730,14 @@ end)
 end
 })
 
-Window:Build()
-
 task.defer(function()
-hookAllTabButtons()
-if not LastVisitedTabButton then
-LastVisitedTabButton = findTabButtonByName("ESP")
+local eventBtn = findTabButton("Event")
+if eventBtn and not isSurvivalEventPlace() then
+eventBtn.Active = false
 end
 end)
+
+Window:Build()
 
 LocalPlayer.CharacterRemoving:Connect(function()
 clearEsp()
