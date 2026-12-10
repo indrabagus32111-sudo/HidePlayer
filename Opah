@@ -44,6 +44,18 @@ local Lighting = game:GetService("Lighting")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
+local SURVIVAL_EVENT_PLACE_ID = 120152307944770
+
+local function notifyEventMapRequired()
+pcall(function()
+game:GetService("StarterGui"):SetCore("SendNotification", {
+Title = "Suki Hub",
+Text = "Go to the survival event",
+Duration = 5
+})
+end)
+end
+
 local FolderName = "OpahX"
 local ConfigPath = FolderName .. "/OpahHelper.json"
 
@@ -2495,6 +2507,31 @@ KKG.farm = nil
 KKG.mode = nil
 restoreInteractionDistances()
 syncAutoToggles(nil)
+end
+end
+})
+
+local EventTab = Window:AddTab({
+Name = "Event",
+Icon = "rbxassetid://10723407389"
+})
+
+local EventSection = EventTab:AddSection("Survival Event", true)
+
+if game.PlaceId ~= SURVIVAL_EVENT_PLACE_ID then
+notifyEventMapRequired()
+end
+
+EventSection:AddParagraph({
+Title = "Survival Event",
+Content = "Place ID: " .. tostring(SURVIVAL_EVENT_PLACE_ID)
+})
+
+EventSection:AddButton({
+Title = "Check Survival Event Map",
+Callback = function()
+if game.PlaceId ~= SURVIVAL_EVENT_PLACE_ID then
+notifyEventMapRequired()
 end
 end
 })
