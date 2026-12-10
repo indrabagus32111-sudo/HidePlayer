@@ -2593,7 +2593,15 @@ local function getPelitaLampScope(part)
     if not part or not part.Parent then
         return Workspace
     end
-    return part:FindFirstAncestorOfClass("Model") or part
+    local current = part
+    while current.Parent and current.Parent ~= Workspace do
+        local lowerName = current.Name:lower()
+        if lowerName:find("pelita", 1, true) or lowerName:find("lamp", 1, true) then
+            return current
+        end
+        current = current.Parent
+    end
+    return part.Parent
 end
 
 local function rememberPromptSettings(prompt)
@@ -2653,7 +2661,7 @@ local function clickPelitaDetectorsAround(position, scope)
         for _, descendant in ipairs(container:GetDescendants()) do
             if descendant:IsA("ClickDetector") and not checked[descendant] then
                 local detectorPosition = getPelitaPartPosition(descendant)
-                if detectorPosition and (detectorPosition - position).Magnitude <= PelitaPromptScanRadius then
+                if not detectorPosition or (detectorPosition - position).Magnitude <= PelitaPromptScanRadius then
                     checked[descendant] = true
                     triggerPelitaClickDetector(descendant)
                 end
@@ -2797,33 +2805,50 @@ local function isPelitaLit(target)
     return false
 end
 
-local function firePelitaTarget(target)
+local function jalankanClickDetectorPelita(target, token)
     if not target or not target.Part or not target.Part.Parent then
         return
     end
-    local scope = getPelitaLampScope(target.Part)
     if target.Object and target.Object.Parent and target.Object:IsA("ClickDetector") then
         triggerPelitaClickDetector(target.Object)
     end
     for _, descendant in ipairs(target.Part:GetDescendants()) do
         if descendant:IsA("ClickDetector") then
             triggerPelitaClickDetector(descendant)
-        elseif descendant:IsA("ProximityPrompt") then
-            handlePelitaPrompt(descendant)
         end
     end
+    local scope = getPelitaLampScope(target.Part)
     if scope and scope.Parent then
         for _, descendant in ipairs(scope:GetDescendants()) do
             if descendant:IsA("ClickDetector") then
                 triggerPelitaClickDetector(descendant)
-            elseif descendant:IsA("ProximityPrompt") then
-                handlePelitaPrompt(descendant)
             end
         end
     end
     clickPelitaDetectorsAround(target.Part.Position, scope)
-    if target.Object and target.Object.Parent and target.Object:IsA("ProximityPrompt") then
-        handlePelitaPrompt(target.Object)
+end
+
+local function firePelitaTarget(target, token)
+    if not target or not target.Part or not target.Part.Parent then
+        return
+    end
+    local scope = getPelitaLampScope(target.Part)
+    for _ = 1, PelitaRefireCount do
+        if not PelitaState.Running or (token and PelitaState.LoopId ~= token) then
+            break
+        end
+        jalankanClickDetectorPelita(target, token)
+        if target.Object and target.Object.Parent and target.Object:IsA("ProximityPrompt") then
+            handlePelitaPrompt(target.Object)
+        end
+        if scope and scope.Parent then
+            for _, descendant in ipairs(scope:GetDescendants()) do
+                if descendant:IsA("ProximityPrompt") then
+                    handlePelitaPrompt(descendant)
+                end
+            end
+        end
+        task.wait(PelitaRefireDelay)
     end
 end
 
@@ -2835,12 +2860,14 @@ local function moveToPelitaTarget(target, token)
         return false
     end
     local character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
-    local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-    if not rootPart then
+    local rootPart = character and character:WaitForChild("HumanoidRootPart", 10)
+    if not rootPart or not target.Part.Parent then
         return false
     end
     PelitaState.AnchoredRoot = rootPart
-    rootPart.Anchored = true
+    pcall(function()
+        rootPart.Anchored = true
+    end)
     local tween = PelitaTweenService:Create(
         rootPart,
         TweenInfo.new(PelitaMoveDuration, Enum.EasingStyle.Linear),
@@ -2861,7 +2888,11 @@ local function moveToPelitaTarget(target, token)
     pcall(function()
         rootPart.AssemblyLinearVelocity = Vector3.zero
     end)
-    return playbackState == Enum.PlaybackState.Completed and PelitaState.Running and PelitaState.LoopId == token
+    if playbackState ~= Enum.PlaybackState.Completed or not PelitaState.Running or PelitaState.LoopId ~= token then
+        return false
+    end
+    firePelitaTarget(target, token)
+    return PelitaState.Running and PelitaState.LoopId == token
 end
 
 local function restorePelitaProperties()
@@ -2919,17 +2950,6 @@ local function syncAutoLampOff()
     end
 end
 
-local function finishAutoLamp(token, title, description, color)
-    if PelitaState.LoopId ~= token then
-        return
-    end
-    stopAutoLamp()
-    syncAutoLampOff()
-    if title then
-        notifySuki(title, description, color, 4)
-    end
-end
-
 local function waitForPelitaTargets(token)
     while PelitaState.Running and PelitaState.LoopId == token do
         local targets = preparePelitaTargets()
@@ -2942,64 +2962,24 @@ local function waitForPelitaTargets(token)
 end
 
 local function runAutoLamp(token)
-    local targets = waitForPelitaTargets(token)
-    if not targets or not PelitaState.Running or PelitaState.LoopId ~= token then
-        return
-    end
-    local processed = {}
-    local processedCount = 0
-    local unconfirmedCount = 0
     while PelitaState.Running and PelitaState.LoopId == token do
-        targets = preparePelitaTargets()
-        local nextTarget
-        for _, target in ipairs(targets) do
-            if target.Part and target.Part.Parent and not processed[target.Part] then
-                nextTarget = target
-                break
-            end
+        local targets = waitForPelitaTargets(token)
+        if not targets or not PelitaState.Running or PelitaState.LoopId ~= token then
+            return
         end
-        if not nextTarget then
-            task.wait(1.5)
-        elseif isPelitaLit(nextTarget) then
-            processed[nextTarget.Part] = true
-            processedCount = processedCount + 1
-        else
-            if not moveToPelitaTarget(nextTarget, token) then
+        for _, target in ipairs(targets) do
+            if not PelitaState.Running or PelitaState.LoopId ~= token then
+                return
+            end
+            if target.Part and target.Part.Parent then
+                moveToPelitaTarget(target, token)
                 if not PelitaState.Running or PelitaState.LoopId ~= token then
                     return
                 end
-                processed[nextTarget.Part] = true
-                processedCount = processedCount + 1
-            else
-                local targetDeadline = os.clock() + PelitaTargetTimeout
-                while PelitaState.Running and PelitaState.LoopId == token and not isPelitaLit(nextTarget) and os.clock() < targetDeadline do
-                    for attempt = 1, PelitaRefireCount do
-                        if not PelitaState.Running or PelitaState.LoopId ~= token then
-                            return
-                        end
-                        if isPelitaLit(nextTarget) then
-                            break
-                        end
-                        firePelitaTarget(nextTarget)
-                        if isPelitaLit(nextTarget) then
-                            break
-                        end
-                        if attempt < PelitaRefireCount then
-                            task.wait(PelitaRefireDelay)
-                        end
-                    end
-                    if not isPelitaLit(nextTarget) then
-                        task.wait(PelitaRefireDelay)
-                    end
-                end
-                processed[nextTarget.Part] = true
-                processedCount = processedCount + 1
-                if not isPelitaLit(nextTarget) then
-                    unconfirmedCount = unconfirmedCount + 1
-                    task.wait(PelitaInterTargetDelay)
-                end
+                task.wait(PelitaInterTargetDelay)
             end
         end
+        RunService.Heartbeat:Wait()
     end
 end
 
@@ -3013,6 +2993,11 @@ local function startAutoLamp()
     PelitaState.LoopId = PelitaState.LoopId + 1
     local token = PelitaState.LoopId
     PelitaState.Running = true
+    for _, descendant in ipairs(Workspace:GetDescendants()) do
+        if descendant:IsA("ProximityPrompt") then
+            preparePelitaPrompt(descendant)
+        end
+    end
     PelitaState.PromptConnection = PelitaPromptService.PromptShown:Connect(function(prompt)
         if PelitaState.Running and PelitaState.LoopId == token then
             handlePelitaPrompt(prompt)
@@ -3021,8 +3006,10 @@ local function startAutoLamp()
     notifySuki("Auto Lamp", "Auto Lamp diaktifkan.", Color3.fromRGB(70, 210, 120), 3)
     task.spawn(function()
         local ok, err = pcall(runAutoLamp, token)
-        if not ok then
-            finishAutoLamp(token, "Auto Lamp", "Terjadi kesalahan: " .. tostring(err), Color3.fromRGB(255, 90, 90))
+        if not ok and PelitaState.Running and PelitaState.LoopId == token then
+            stopAutoLamp()
+            syncAutoLampOff()
+            notifySuki("Auto Lamp", "Terjadi kesalahan: " .. tostring(err), Color3.fromRGB(255, 90, 90), 5)
         end
     end)
     return true
@@ -3115,8 +3102,4 @@ Window:Build()
 LocalPlayer.CharacterRemoving:Connect(function()
 clearEsp()
 restoreInteractionDistances()
-if PelitaState.Running then
-    stopAutoLamp()
-    syncAutoLampOff()
-end
 end)
