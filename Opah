@@ -3,6 +3,30 @@ local okLib, libSource = pcall(game.HttpGet, game, LIBRARY_URL)
 if not okLib or type(libSource) ~= "string" or libSource:find("404: Not Found", 1, true) then
 error("Library gagal diunduh.")
 end
+
+local function replaceLibraryText(source, oldText, newText)
+    local first, last = source:find(oldText, 1, true)
+    if not first then
+        error("Perbaikan UI Suki Hub gagal: bagian library tidak ditemukan.")
+    end
+    return source:sub(1, first - 1) .. newText .. source:sub(last + 1)
+end
+
+libSource = libSource:gsub("MouseButton1Click:Connect%(", "Activated:Connect(")
+libSource = libSource:gsub(
+    "windowSize%s*=%s*UDim2%.new%(%s*0,%s*460,%s*0,%s*310%)",
+    "windowSize = UDim2.new(0, math.max(300, math.min(460, ((workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.X) or 480) - 20)), 0, 310)"
+)
+libSource = libSource:gsub("minWindowSize%s*=%s*Vector2%.new%(%s*400,%s*270%)", "minWindowSize = Vector2.new(300, 250)")
+libSource = libSource:gsub(
+    "maxWindowSize%s*=%s*Vector2%.new%(%s*850,%s*650%)",
+    "maxWindowSize = Vector2.new(math.max(320, math.min(850, ((workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.X) or 480) - 12)), 650)"
+)
+
+local toggleButtonOld = 'local btn = new("TextButton", {Parent = toggleBg, Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", ZIndex = 10})'
+local toggleButtonNew = 'local btn = new("TextButton", {Parent = frame, Size = UDim2.new(1, 0, 1, 0), Position = UDim2.new(0, 0, 0, 0), BackgroundTransparency = 1, Text = "", ZIndex = 10, Active = true, AutoButtonColor = false, Selectable = true})'
+libSource = replaceLibraryText(libSource, toggleButtonOld, toggleButtonNew)
+
 local libFn, libErr = loadstring(libSource)
 if not libFn then
 error("Library gagal dikompilasi: " .. tostring(libErr))
@@ -2907,27 +2931,19 @@ local function finishAutoLamp(token, title, description, color)
 end
 
 local function waitForPelitaTargets(token)
-    local deadline = os.clock() + PelitaInitialScanTimeout
-    repeat
-        if not PelitaState.Running or PelitaState.LoopId ~= token then
-            return nil
-        end
+    while PelitaState.Running and PelitaState.LoopId == token do
         local targets = preparePelitaTargets()
         if #targets > 0 then
             return targets
         end
         task.wait(0.5)
-    until os.clock() >= deadline
-    return {}
+    end
+    return nil
 end
 
 local function runAutoLamp(token)
     local targets = waitForPelitaTargets(token)
     if not targets or not PelitaState.Running or PelitaState.LoopId ~= token then
-        return
-    end
-    if #targets == 0 then
-        finishAutoLamp(token, "Auto Lamp", "Target pelita tidak ditemukan setelah menunggu area Survival Event dimuat.", Color3.fromRGB(255, 170, 60))
         return
     end
     local processed = {}
@@ -2943,9 +2959,8 @@ local function runAutoLamp(token)
             end
         end
         if not nextTarget then
-            break
-        end
-        if isPelitaLit(nextTarget) then
+            task.wait(1.5)
+        elseif isPelitaLit(nextTarget) then
             processed[nextTarget.Part] = true
             processedCount = processedCount + 1
         else
@@ -2984,13 +2999,6 @@ local function runAutoLamp(token)
                     task.wait(PelitaInterTargetDelay)
                 end
             end
-        end
-    end
-    if PelitaState.Running and PelitaState.LoopId == token then
-        if unconfirmedCount > 0 then
-            finishAutoLamp(token, "Auto Lamp", "Memproses " .. tostring(processedCount) .. " pelita. " .. tostring(unconfirmedCount) .. " pelita belum terkonfirmasi menyala.", Color3.fromRGB(255, 170, 60))
-        else
-            finishAutoLamp(token, "Auto Lamp", "Semua " .. tostring(processedCount) .. " pelita terkonfirmasi menyala.", Color3.fromRGB(70, 210, 120))
         end
     end
 end
