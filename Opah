@@ -2530,6 +2530,23 @@ local function isSurvivalEventPlace()
     return game.PlaceId == SURVIVAL_EVENT_PLACE_ID
 end
 
+local function setAutoLampLocked(locked)
+    if not AutoLampToggle then
+        return
+    end
+    pcall(function()
+        if type(AutoLampToggle.SetLocked) == "function" then
+            AutoLampToggle:SetLocked(locked)
+        elseif type(AutoLampToggle.Lock) == "function" then
+            AutoLampToggle:Lock(locked)
+        elseif type(AutoLampToggle.SetDisabled) == "function" then
+            AutoLampToggle:SetDisabled(locked)
+        elseif type(AutoLampToggle.SetEnabled) == "function" then
+            AutoLampToggle:SetEnabled(not locked)
+        end
+    end)
+end
+
 local function getPelitaRoot()
     local root = Workspace:FindFirstChild("SVLamps")
     if not root then
@@ -2887,9 +2904,15 @@ local function syncAutoLampOff()
     if AutoLampToggle then
         AutoLampToggleSync = true
         pcall(function()
-            AutoLampToggle:SetValue(false)
+            if type(AutoLampToggle.Set) == "function" then
+                AutoLampToggle:Set(false)
+            elseif type(AutoLampToggle.SetValue) == "function" then
+                AutoLampToggle:SetValue(false)
+            end
         end)
-        AutoLampToggleSync = false
+        task.defer(function()
+            AutoLampToggleSync = false
+        end)
     end
 end
 
@@ -2981,9 +3004,11 @@ local function startAutoLamp()
     end
     if not isSurvivalEventPlace() then
         syncAutoLampOff()
+        setAutoLampLocked(true)
         notifySuki("Suki Hub", "Go to the survival event", Color3.fromRGB(255, 170, 60), 5)
         return
     end
+    setAutoLampLocked(false)
     PelitaState.LoopId = PelitaState.LoopId + 1
     local token = PelitaState.LoopId
     PelitaState.Running = true
@@ -3017,18 +3042,12 @@ AutoLampToggle = EventSection:AddToggle({
         end
         if value then
             if not isSurvivalEventPlace() then
-                AutoLampToggleSync = true
-                task.defer(function()
-                    if AutoLampToggle then
-                        pcall(function()
-                            AutoLampToggle:SetValue(false)
-                        end)
-                    end
-                    AutoLampToggleSync = false
-                    notifySuki("Suki Hub", "Go to the survival event", Color3.fromRGB(255, 170, 60), 5)
-                end)
+                syncAutoLampOff()
+                setAutoLampLocked(true)
+                notifySuki("Suki Hub", "Go to the survival event", Color3.fromRGB(255, 170, 60), 5)
                 return
             end
+            setAutoLampLocked(false)
             startAutoLamp()
         else
             local wasRunning = PelitaState.Running
@@ -3075,6 +3094,7 @@ end
 })
 
 Window:Build()
+setAutoLampLocked(not isSurvivalEventPlace())
 
 LocalPlayer.CharacterRemoving:Connect(function()
 clearEsp()
