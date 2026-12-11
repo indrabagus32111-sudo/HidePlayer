@@ -2535,7 +2535,7 @@ SettingsSection:AddButton({
 
 local EventTab = Window:AddTab({
     Name = "Event",
-    Icon = "rbxassetid://10734950309" 
+    Icon = "rbxassetid://10734966248" 
 })
 
 local EventSection = EventTab:AddSection("Event Scripts", true)
