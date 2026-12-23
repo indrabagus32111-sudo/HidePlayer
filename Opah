@@ -1,16 +1,54 @@
 local LIBRARY_URL = "https://raw.githubusercontent.com/indrabagus32111-sudo/Project/refs/heads/main/Project"
-local okLib, libSource = pcall(game.HttpGet, game, LIBRARY_URL)
-if not okLib or type(libSource) ~= "string" or libSource:find("404: Not Found", 1, true) then
-    error("Library gagal diunduh.")
+
+local function fetchUrl(url)
+    local httpGetFn = (type(httpget) == "function" and httpget)
+        or (type(syn) == "table" and type(syn.request) == "function" and function(u)
+            local res = syn.request({ Url = u, Method = "GET" })
+            return res and res.Body
+        end)
+        or (type(request) == "function" and function(u)
+            local res = request({ Url = u, Method = "GET" })
+            return res and res.Body
+        end)
+        or (type(http) == "table" and type(http.request) == "function" and function(u)
+            local res = http.request({ Url = u, Method = "GET" })
+            return res and res.Body
+        end)
+        or function(u)
+            return game:HttpGet(u)
+        end
+
+    local ok, body = pcall(httpGetFn, url)
+    if ok and type(body) == "string" and body ~= "" then
+        return true, body
+    end
+
+    local ok2, body2 = pcall(function()
+        return game:HttpGetAsync(url)
+    end)
+    if ok2 and type(body2) == "string" and body2 ~= "" then
+        return true, body2
+    end
+
+    return false, tostring(body or body2 or "Gagal mengunduh URL")
 end
+
+local okLib, libSource = fetchUrl(LIBRARY_URL)
+if not okLib or type(libSource) ~= "string" or libSource:find("404: Not Found", 1, true) then
+    error("Library gagal diunduh: " .. tostring(libSource))
+end
+
 local libFn, libErr = loadstring(libSource)
 if not libFn then
     error("Library gagal dikompilasi: " .. tostring(libErr))
 end
+
 local Library = libFn()
 
 if not game:IsLoaded() then
-    game.Loaded:Wait()
+    pcall(function()
+        game.Loaded:Wait()
+    end)
 end
 
 local allowedPlaceIds = {
@@ -32,17 +70,112 @@ if not allowedPlaceIds[game.PlaceId] then
 end
 
 local Players = game:GetService("Players")
-local CoreGui = game:GetService("CoreGui")
 local HttpService = game:GetService("HttpService")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local SoundService = game:GetService("SoundService")
 local Lighting = game:GetService("Lighting")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+local function getGuiParent()
+    local parent = nil
+    pcall(function()
+        if type(gethui) == "function" then
+            parent = gethui()
+        end
+    end)
+    if not parent then
+        pcall(function()
+            local cg = game:GetService("CoreGui")
+            if cg and cg.Parent then
+                parent = cg
+            end
+        end)
+    end
+    return parent or PlayerGui
+end
+
+local function safeFirePrompt(prompt)
+    if not prompt or not prompt:IsA("ProximityPrompt") or not prompt.Parent then
+        return false
+    end
+    if type(fireproximityprompt) == "function" then
+        local ok = pcall(fireproximityprompt, prompt)
+        if ok then
+            return true
+        end
+    end
+    local okFallback = pcall(function()
+        prompt:InputHoldBegin()
+        task.wait(math.max(tonumber(prompt.HoldDuration) or 0, 0.05))
+        prompt:InputHoldEnd()
+    end)
+    return okFallback
+end
+
+local function safeFireClickDetector(detector, playerObj)
+    if not detector or not detector:IsA("ClickDetector") or not detector.Parent then
+        return false
+    end
+    if type(fireclickdetector) == "function" then
+        local ok = pcall(fireclickdetector, detector)
+        if ok then
+            return true
+        end
+    end
+    if type(getconnections) == "function" then
+        local ok, conns = pcall(getconnections, detector.MouseClick)
+        if ok and type(conns) == "table" then
+            local fired = false
+            for _, conn in ipairs(conns) do
+                pcall(function()
+                    conn:Fire(playerObj or LocalPlayer)
+                    fired = true
+                end)
+            end
+            if fired then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function safeFireTouch(hrp, part)
+    if type(firetouchinterest) ~= "function" then
+        return false
+    end
+    if not hrp or not hrp.Parent or not part or not part.Parent then
+        return false
+    end
+    local ok = pcall(function()
+        firetouchinterest(hrp, part, 0)
+        task.wait(0.05)
+        firetouchinterest(hrp, part, 1)
+    end)
+    return ok
+end
+
+local function safeFireConnections(signal)
+    if type(getconnections) ~= "function" or not signal then
+        return false
+    end
+    local ok, conns = pcall(getconnections, signal)
+    if ok and type(conns) == "table" then
+        local fired = false
+        for _, conn in ipairs(conns) do
+            pcall(function()
+                conn:Fire()
+                fired = true
+            end)
+        end
+        return fired
+    end
+    return false
+end
 
 local FolderName = "OpahX"
 local ConfigPath = FolderName .. "/OpahHelper.json"
@@ -67,11 +200,19 @@ local State = {
 }
 
 local function loadConfig()
-    if not (isfile and readfile) or not isfile(ConfigPath) then
+    if type(isfile) ~= "function" or type(readfile) ~= "function" then
+        return
+    end
+    local okExists, exists = pcall(isfile, ConfigPath)
+    if not okExists or not exists then
+        return
+    end
+    local okRead, raw = pcall(readfile, ConfigPath)
+    if not okRead or type(raw) ~= "string" then
         return
     end
     local success, data = pcall(function()
-        return HttpService:JSONDecode(readfile(ConfigPath))
+        return HttpService:JSONDecode(raw)
     end)
     if success and type(data) == "table" then
         for key, value in pairs(data) do
@@ -83,14 +224,18 @@ local function loadConfig()
 end
 
 local function saveConfig()
-    if makefolder and isfolder and not isfolder(FolderName) then
-        pcall(makefolder, FolderName)
+    if type(writefile) ~= "function" then
+        return
     end
-    if writefile then
-        pcall(function()
-            writefile(ConfigPath, HttpService:JSONEncode(State))
-        end)
+    if type(makefolder) == "function" and type(isfolder) == "function" then
+        local okFolder, hasFolder = pcall(isfolder, FolderName)
+        if okFolder and not hasFolder then
+            pcall(makefolder, FolderName)
+        end
     end
+    pcall(function()
+        writefile(ConfigPath, HttpService:JSONEncode(State))
+    end)
 end
 
 loadConfig()
@@ -264,18 +409,10 @@ local function triggerSkipCutscene()
         active = skipButton.Active and skipButton.AutoButtonColor
     end)
 
-    if visible and active and typeof(getconnections) == "function" then
-        local fired = false
-        local ok = pcall(function()
-            for _, conn in ipairs(getconnections(skipButton.Activated)) do
-                pcall(function()
-                    conn:Fire()
-                    fired = true
-                end)
-            end
-        end)
+    if visible and active then
+        local fired = safeFireConnections(skipButton.Activated)
         updateCutsceneMonitor()
-        return ok and fired
+        return fired
     end
 
     return false
@@ -376,19 +513,17 @@ local function getDisplayName(prompt, fallback)
     return fallback or "Unknown Item"
 end
 
-local GuiParent
-pcall(function()
-    if typeof(gethui) == "function" then
-        GuiParent = gethui()
-    end
-end)
-
 local EspGui = Instance.new("ScreenGui")
 EspGui.Name = "OpahX_ESP"
 EspGui.ResetOnSpawn = false
 EspGui.IgnoreGuiInset = true
 EspGui.DisplayOrder = 998
-EspGui.Parent = GuiParent or PlayerGui
+pcall(function()
+    EspGui.Parent = getGuiParent()
+end)
+if not EspGui.Parent then
+    EspGui.Parent = PlayerGui
+end
 
 local ActiveEsp = {}
 
@@ -863,7 +998,11 @@ local Window = Library:Window({
     Logo = "rbxassetid://99822358250705"
 })
 
-Window:SetBackgroundImage("rbxassetid://99822358250705", 0.3)
+pcall(function()
+    if Window and type(Window.SetBackgroundImage) == "function" then
+        Window:SetBackgroundImage("rbxassetid://99822358250705", 0.3)
+    end
+end)
 
 local EspTab = Window:AddTab({
     Name = "ESP",
@@ -925,7 +1064,8 @@ task.spawn(function()
                     if data:find("^Next") then
                         NextKeyName = data:match("%s+(%a+)")
                     elseif data:find(" lit the ", 1, true) then
-                        local code = data:match("^Pelita%s+[\128-\255]+%s+(%S+)")
+                        local code = data:match("^Pelita%s+[
+8-­]+%s+(%S+)")
                         if code then
                             LitLamps[code] = true
                         end
@@ -1422,8 +1562,6 @@ local function fMoveTo(targetPos, reachDist)
     return false
 end
 
-local player = LocalPlayer
-
 local function getHrp()
     return fRoot()
 end
@@ -1449,10 +1587,6 @@ local function isInteractionPositionValid(position)
     end
 
     return (hrp.Position - position).Magnitude <= INTERACTION_STUDS
-end
-
-local function isKeyName(name)
-    return tostring(name or ""):lower():find("key", 1, true) ~= nil
 end
 
 local function getClickDetectorPart(detector)
@@ -1583,7 +1717,7 @@ Workspace.DescendantAdded:Connect(function(descendant)
     end
 end)
 
-local function nearby(radius)
+local function nearby()
     local result = {prompts = {}, clicks = {}}
     if not isAutoInteractionActive() then
         return result
@@ -1609,19 +1743,7 @@ local function firePrompt(pp)
     if not isPromptInRange(pp) then
         return false
     end
-
-    if type(fireproximityprompt) == "function" then
-        local ok = pcall(fireproximityprompt, pp)
-        return ok
-    end
-
-    local ok = pcall(function()
-        pp:InputHoldBegin()
-        task.wait(math.max(tonumber(pp.HoldDuration) or 0, 0.05))
-        pp:InputHoldEnd()
-    end)
-
-    return ok
+    return safeFirePrompt(pp)
 end
 
 local function fireClickDetector(detector)
@@ -1629,35 +1751,15 @@ local function fireClickDetector(detector)
     if not part or not isClickDetectorInRange(detector, part) then
         return false
     end
-
-    if type(fireclickdetector) == "function" then
-        local ok = pcall(fireclickdetector, detector)
-        return ok
-    end
-
-    if type(getconnections) == "function" then
-        local ok, connections = pcall(getconnections, detector.MouseClick)
-        if ok and connections then
-            local fired = false
-            for _, conn in ipairs(connections) do
-                pcall(function()
-                    conn:Fire(LocalPlayer)
-                    fired = true
-                end)
-            end
-            return fired
-        end
-    end
-
-    return false
+    return safeFireClickDetector(detector, LocalPlayer)
 end
 
-local function fireNearby(radius)
+local function fireNearby()
     if not isAutoInteractionActive() then
         return 0
     end
 
-    local result = nearby(radius)
+    local result = nearby()
     local count = 0
 
     for _, entry in ipairs(result.prompts) do
@@ -1675,7 +1777,7 @@ local function fireNearby(radius)
     return count
 end
 
-local function trigger(obj, part, radius)
+local function trigger(obj, part)
     if not isAutoInteractionActive() or not obj then
         return
     end
@@ -1691,15 +1793,11 @@ local function trigger(obj, part, radius)
         fireClickDetector(cd)
     end
 
-    if firetouchinterest and hrp and part and part.Parent and isInteractionPositionValid(part.Position) then
-        pcall(function()
-            firetouchinterest(hrp, part, 0)
-            task.wait(0.05)
-            firetouchinterest(hrp, part, 1)
-        end)
+    if hrp and part and part.Parent and isInteractionPositionValid(part.Position) then
+        safeFireTouch(hrp, part)
     end
 
-    fireNearby(radius)
+    fireNearby()
 end
 
 local function fFirePrompt(prompt)
@@ -1881,20 +1979,6 @@ local function fGetLocksRemaining()
     return tonumber(val) or 0
 end
 
-local function countInventoryTools()
-    local total = 0
-    for _, container in ipairs({ LocalPlayer:FindFirstChild("Backpack"), LocalPlayer.Character }) do
-        if container then
-            for _, child in ipairs(container:GetChildren()) do
-                if child:IsA("Tool") then
-                    total = total + 1
-                end
-            end
-        end
-    end
-    return total
-end
-
 local function keyToolCount()
     local total = 0
     for _, container in ipairs({ LocalPlayer:FindFirstChild("Backpack"), LocalPlayer.Character }) do
@@ -1988,7 +2072,7 @@ local function collectKeyEntry(entry, jobKey)
         return true
     end
 
-    for attempt = 1, 6 do
+    for _ = 1, 6 do
         if KKG.farm ~= jobKey then
             return false
         end
@@ -2015,7 +2099,7 @@ local function collectKeyEntry(entry, jobKey)
             end
         end
 
-        trigger(target, keyPart, 12)
+        trigger(target, keyPart)
 
         local pickupDeadline = os.clock() + KEY_STOP_DURATION
         while KKG.farm == jobKey and os.clock() < pickupDeadline do
@@ -2113,7 +2197,7 @@ local function fAutoEndingJob(jobKey)
             local submit = findSubmitPasscodeRemote()
             if submit then
                 resetCutsceneMonitor()
-                local submitOk, submitResult = pcall(function()
+                local submitOk = pcall(function()
                     return submit:InvokeServer(digits)
                 end)
 
@@ -2527,15 +2611,19 @@ SettingsSection:AddToggle({
 SettingsSection:AddButton({
     Title = "Suggestions for Suki Hub",
     Callback = function()
-        pcall(function()
-            loadstring(game:HttpGet("https://pastefy.app/8az08Xxd/raw"))()
-        end)
+        local okUrl, src = fetchUrl("https://pastefy.app/8az08Xxd/raw")
+        if okUrl and type(src) == "string" then
+            local fn = loadstring(src)
+            if fn then
+                pcall(fn)
+            end
+        end
     end
 })
 
 local EventTab = Window:AddTab({
     Name = "Event",
-    Icon = "rbxassetid://10734966248" 
+    Icon = "rbxassetid://10734966248"
 })
 
 local EventSection = EventTab:AddSection("Event Scripts", true)
@@ -2543,13 +2631,21 @@ local EventSection = EventTab:AddSection("Event Scripts", true)
 EventSection:AddButton({
     Title = "Script Survival Event",
     Callback = function()
-        pcall(function()
-            loadstring(game:HttpGet("https://pastefy.app/qEzR1rOJ/raw"))()
-        end)
+        local okUrl, src = fetchUrl("https://pastefy.app/qEzR1rOJ/raw")
+        if okUrl and type(src) == "string" then
+            local fn = loadstring(src)
+            if fn then
+                pcall(fn)
+            end
+        end
     end
 })
 
-Window:Build()
+pcall(function()
+    if Window and type(Window.Build) == "function" then
+        Window:Build()
+    end
+end)
 
 LocalPlayer.CharacterRemoving:Connect(function()
     clearEsp()
